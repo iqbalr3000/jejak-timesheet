@@ -1,0 +1,19 @@
+{
+  "name": "@jejak/shared",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./env": "./src/env.ts",
+    "./errors": "./src/errors.ts",
+    "./settings": "./src/settings.ts",
+    "./entries": "./src/entries.ts",
+    "./time": "./src/time.ts",
+    "./report": "./src/report.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

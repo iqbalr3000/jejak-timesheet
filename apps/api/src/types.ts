@@ -1,0 +1,16 @@
+import type { Database } from "@jejak/db";
+import type { RequestIdVariables } from "hono/request-id";
+
+import type { Logger } from "./logger";
+
+export type AppEnv = {
+  Variables: RequestIdVariables & { userId: string };
+};
+
+export type Clock = () => Date;
+
+export type RouteDeps = {
+  db: Database;
+  logger: Logger;
+  now: Clock;
+};

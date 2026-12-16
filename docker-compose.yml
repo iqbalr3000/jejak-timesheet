@@ -1,0 +1,36 @@
+name: jejak
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: jejak
+      POSTGRES_PASSWORD: jejak
+      POSTGRES_DB: jejak
+    volumes:
+      # PG18 stores data in /var/lib/postgresql/18/docker; mounting .../data would not persist.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jejak -d jejak"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: jejak:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://jejak:jejak@postgres:5432/jejak
+    ports:
+      # Loopback only: there is no login, so the app must not be reachable from the LAN.
+      - "127.0.0.1:3100:3100"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -1,0 +1,25 @@
+# Jejak — Overview
+
+A personal timesheet for a freelancer working a fixed number of hours a day for a client.
+Start and stop a timer per task with a ticket and a note, see tracked hours against a daily
+target on a month calendar, and export a timesheet (CSV, or PDF via print) for a date
+range. It runs locally with Docker, with one default user and no login. Every row is
+scoped by `user_id`, so it can grow into a SaaS later.
+
+## Stack
+
+- Language / framework: TypeScript; `apps/api` Hono, `apps/web` Vite + React + TanStack
+  Router/Query + Tailwind v4.
+- Data: Postgres 18 via Drizzle (`pg` driver), migrations on boot.
+- Package manager / runtime: pnpm + turbo monorepo, Node 24; Biome, Vitest.
+- Run: one Docker image plus Postgres via docker compose, app on `127.0.0.1:3100`.
+
+## Documents
+
+- Per-feature specs: `docs/plans/spec-<feature>.md`
+  - `spec-foundation.md`: monorepo, Docker, default user, settings, theme, backup
+  - `spec-tracking.md`: entries, timer, Today page, calendar
+  - `spec-report.md`: report page, CSV, PDF via print
+  - `spec-claude-input.md`: `docs/API.md` and the `log-time` skill
+- Status and log: `docs/plans/roadmap.md`
+- Agreed prototype: https://claude.ai/artifact/6B3YoMBxYZVpsHAioCWtE1

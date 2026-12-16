@@ -1,0 +1,86 @@
+import type { ReactNode } from "react";
+
+function Icon({ size = 18, children }: { size?: number; children: ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+      className="flex-none"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const PlayIcon = () => (
+  <Icon>
+    <path d="M7 4l13 8-13 8z" />
+  </Icon>
+);
+
+export const StopIcon = () => (
+  <Icon>
+    <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
+export const EditIcon = () => (
+  <Icon>
+    <path d="M4 20h4L19 9l-4-4L4 16z" />
+  </Icon>
+);
+
+export const TrashIcon = () => (
+  <Icon>
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+  </Icon>
+);
+
+export const ChevronLeftIcon = () => (
+  <Icon size={20}>
+    <path d="M15 5l-7 7 7 7" />
+  </Icon>
+);
+
+export const ChevronRightIcon = () => (
+  <Icon size={20}>
+    <path d="M9 5l7 7-7 7" />
+  </Icon>
+);
+
+export const PlusIcon = () => (
+  <Icon>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+
+export const CheckIcon = () => (
+  <Icon size={14}>
+    <path d="M5 12l5 5 9-10" strokeWidth="3" />
+  </Icon>
+);
+
+export const WarnIcon = () => (
+  <Icon size={22}>
+    <path d="M12 3l10 18H2z M12 10v5 M12 18v.5" />
+  </Icon>
+);
+
+export const AlertIcon = () => (
+  <Icon size={16}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v6M12 16v.5" />
+  </Icon>
+);
+
+export const LogoIcon = () => (
+  <Icon size={26}>
+    <ellipse cx="8" cy="8" rx="3" ry="4.5" strokeWidth="1.8" />
+    <ellipse cx="16" cy="15" rx="3" ry="4.5" strokeWidth="1.8" />
+  </Icon>
+);

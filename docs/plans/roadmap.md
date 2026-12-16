@@ -1,0 +1,46 @@
+# Jejak — Roadmap
+
+Status: `todo` → `draft` (being discussed) → `spec` (spec agreed) → `building` → `built`
+(review passed) → `done`. The agent moves items up to `built`. **`done` comes only from
+the user:** the commit message draft includes it, and the user's "commit" approves it.
+
+## Milestones
+
+| # | Feature | Spec | Status |
+|---|---|---|---|
+| 1 | Foundation: monorepo, Docker, default user, settings, backup | [spec](spec-foundation.md) | built |
+| 2 | Tracking: timer, entries, Today page, calendar | [spec](spec-tracking.md) | built |
+| 3 | Report: report page, CSV, PDF via print | [spec](spec-report.md) | built |
+| 4 | Claude input: `docs/API.md`, `log-time` skill | [spec](spec-claude-input.md) | built |
+
+## Releases
+
+| Version | Date | Kind | Notes |
+|---|---|---|---|
+
+## Backlog
+
+Not specced or ordered yet; each becomes a feature with its own spec when picked.
+
+| Item | Kind | Notes |
+|---|---|---|
+| Auth (login, multi-user) | feature | Needed before any non-localhost deployment / SaaS. Rows are already scoped by `user_id`. |
+| Entry categories (Meeting, Review, Support, …) | feature | Only if the client asks for hours per kind of work. |
+| MCP server | feature | Wraps the REST API as tools for Claude Desktop/claude.ai. Only if input outside Claude Code is needed. |
+| Days off / public holidays | feature | Mark a work day as off so it has no target. |
+| Week view | feature | Time-axis blocks; drag/resize must respect the overlap rule. |
+| Export rounding | feature | Option at export (15/30 min); decide per-row vs per-day rounding. Only if the client asks. |
+| Server-side PDF | feature | Headless Chromium like jangka; for PDFs via API or scheduled reports. |
+| Scheduled backup | feature | Compose service running the backup script daily, if manual backups get forgotten. |
+| Ticket links | feature | A URL template setting (e.g. `https://baskit.atlassian.net/browse/{ticket}`) turns `ticket` into a link. |
+
+## Log
+
+Completed work (as confirmed by the user).
+
+| Date | Item | Notes |
+|---|---|---|
+| 2026-12-16 | 1–4 built in one go; review fixes | Monorepo, Docker, API (local-only guard, DB-enforced one-running-timer and no-overlap), web (Today, Calendar, Report, Settings), docs/API.md, log-time skill. Review FIX-FIRST → fixed: note carried across task switch, edit rounding times to minutes (409 after switch), dark theme printing light text, stop overwriting a stopped entry, unsaved note lost on stop/switch, Settings field errors, banner re-announcing. Softer dark theme, charcoal `selected` token, more spacing. 116 tests. |
+| 2026-12-16 | Re-review SHIP; UI tune | All 8 findings confirmed fixed. Dark mode more readable (bg #202327, brighter text, `field-line` input border ≥3:1, `placeholder` token), spacing trimmed back, 15px root size on desktop. Open from review: running-note autosave can overwrite a note saved elsewhere, print preview dark in Dark theme, field errors not announced. |
+| 2026-12-16 | Review W1, W2, W4 fixed | Running note only saves local edits and adopts newer server notes (note-sync + tests); print preview uses explicit light tokens (`paper-light`); field errors use `role="alert"`. Palette comparison for the color redesign: https://claude.ai/artifact/VQfLk2dviCtcz3wAHC7oU7 |
+| 2026-12-16 | Palette A applied | Slate neutrals + muted emerald in both themes, print-preview paper and favicon updated; spec tokens updated. |

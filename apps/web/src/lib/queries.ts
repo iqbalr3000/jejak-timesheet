@@ -1,0 +1,143 @@
+import {
+  dayTotalSchema,
+  type Entry,
+  entrySchema,
+  timerStartResponseSchema,
+  titleSuggestionSchema,
+} from "@jejak/shared/entries";
+import { type Settings, settingsSchema } from "@jejak/shared/settings";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
+
+import { apiFetch } from "./api";
+import type { DateRange } from "./dates";
+
+const noContent = z.undefined();
+
+export type EntryDraft = {
+  title: string;
+  ticket: string;
+  note: string;
+  startedAt: string;
+  endedAt: string;
+};
+
+export function useSettings() {
+  return useQuery({
+    queryKey: ["settings"],
+    queryFn: () => apiFetch("/me", { schema: settingsSchema }),
+  });
+}
+
+export function useUpdateSettings() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (patch: Partial<Omit<Settings, "id">>) =>
+      apiFetch("/me", { method: "PATCH", body: patch, schema: settingsSchema }),
+    onSuccess: (settings) => {
+      queryClient.setQueryData(["settings"], settings);
+      void queryClient.invalidateQueries({ queryKey: ["entries"] });
+      void queryClient.invalidateQueries({ queryKey: ["days"] });
+    },
+  });
+}
+
+export function useEntries(range: DateRange) {
+  return useQuery({
+    queryKey: ["entries", range.from, range.to],
+    queryFn: () =>
+      apiFetch(`/entries?from=${range.from}&to=${range.to}`, { schema: z.array(entrySchema) }),
+  });
+}
+
+export function useDays(range: DateRange) {
+  return useQuery({
+    queryKey: ["days", range.from, range.to],
+    queryFn: () =>
+      apiFetch(`/days?from=${range.from}&to=${range.to}`, { schema: z.array(dayTotalSchema) }),
+  });
+}
+
+export function useRunningTimer() {
+  return useQuery({
+    queryKey: ["timer"],
+    queryFn: () => apiFetch("/timer", { schema: entrySchema.nullable() }),
+  });
+}
+
+export function useTitles(query: string) {
+  return useQuery({
+    queryKey: ["titles", query],
+    queryFn: () =>
+      apiFetch(`/titles?q=${encodeURIComponent(query)}`, {
+        schema: z.array(titleSuggestionSchema),
+      }),
+    staleTime: 30_000,
+  });
+}
+
+function useInvalidateTracking() {
+  const queryClient = useQueryClient();
+
+  return () =>
+    Promise.all(
+      ["entries", "days", "timer", "titles"].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key] }),
+      ),
+    );
+}
+
+export function useStartTimer() {
+  const invalidate = useInvalidateTracking();
+
+  return useMutation({
+    mutationFn: (input: { title: string; ticket: string; note: string }) =>
+      apiFetch("/timer/start", { method: "POST", body: input, schema: timerStartResponseSchema }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useStopTimer() {
+  const invalidate = useInvalidateTracking();
+
+  return useMutation({
+    mutationFn: (endedAt?: string) =>
+      apiFetch("/timer/stop", {
+        method: "POST",
+        body: endedAt ? { endedAt } : {},
+        schema: entrySchema,
+      }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreateEntry() {
+  const invalidate = useInvalidateTracking();
+
+  return useMutation({
+    mutationFn: (draft: EntryDraft) =>
+      apiFetch("/entries", { method: "POST", body: draft, schema: entrySchema }),
+    onSuccess: invalidate,
+  });
+}
+
+export function usePatchEntry() {
+  const invalidate = useInvalidateTracking();
+
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: Partial<EntryDraft> }) =>
+      apiFetch(`/entries/${id}`, { method: "PATCH", body: patch, schema: entrySchema }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteEntry() {
+  const invalidate = useInvalidateTracking();
+
+  return useMutation({
+    mutationFn: (entry: Entry) =>
+      apiFetch(`/entries/${entry.id}`, { method: "DELETE", schema: noContent }),
+    onSuccess: invalidate,
+  });
+}
