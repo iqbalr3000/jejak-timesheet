@@ -1,15 +1,74 @@
-# Jejak
+<div align="center">
 
-A personal timesheet: start and stop a timer per task with a ticket and a note, see tracked
-hours against a daily target on a month calendar, and export a timesheet as CSV or PDF.
+<img src="apps/web/public/favicon.svg" width="72" alt="" />
 
-## Run
+# Jejak Timesheet
+
+A personal timesheet for freelancers. Track time per task, check it against a daily target,
+and send your client a clean report.
+
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
+![Hono](https://img.shields.io/badge/Hono-E36002?logo=hono&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL_18-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+
+<img src="docs/images/today.png" width="800" alt="Today page: a running timer, progress against a 4-hour target, and the day's entries" />
+
+</div>
+
+*Jejak* is Indonesian for "trace" or "footprint". The app runs on your own machine with
+Docker. It has no login and only answers requests from that machine.
+
+## Features
+
+- **Timer:** one timer at a time, with an optional ticket and a note. Starting another task
+  stops the current one.
+- **Manual entries:** add or edit time afterwards. The database rejects overlapping entries,
+  so no hour is billed twice.
+- **Forgotten timer:** a banner appears when a timer has run for 4 hours or since an earlier
+  day, and lets you pick the real end time.
+- **Calendar:** hours per day against your daily target, for the whole month.
+- **Days off:** mark a holiday or leave with a reason. The day loses its target and the
+  report explains the gap.
+- **Report:** pick a date range, then download it as CSV or save it as PDF.
+- **Claude Code skill:** log time, mark days off, or draft entries from git commits by asking
+  Claude.
+- **Light and dark themes**, following the system by default.
+
+| Calendar | Report |
+|---|---|
+| <img src="docs/images/calendar.png" alt="Month calendar with hours per day, target status, and days off" /> | <img src="docs/images/report.png" alt="Report with entries grouped by day and a day off row" /> |
+
+<sub>The screenshots use made-up data.</sub>
+
+## Quick start
+
+You need Docker.
 
 ```sh
+git clone https://github.com/iqbalr3000/jejak-timesheet.git
+cd jejak-timesheet
 docker compose up -d --build
 ```
 
-Open http://localhost:3100. The app only listens on this machine and has no login.
+Open http://localhost:3100, then set your name, client, daily target, work days, and timezone
+in **Settings**.
+
+## Update
+
+Your hours live in the `jejak_pgdata` Docker volume. Back up, then rebuild and replace only the
+app; database migrations run when it starts.
+
+```sh
+pnpm backup
+git pull
+docker compose build app
+docker compose up -d --no-deps app
+```
+
+> [!WARNING]
+> `docker compose down -v` deletes the volume and every entry in it.
 
 ## Back up and restore
 
@@ -18,9 +77,32 @@ pnpm backup                              # writes backups/jejak-<date>.dump
 pnpm restore backups/jejak-<date>.dump   # replaces all data, asks first
 ```
 
-`docker compose down -v` deletes the database volume. Back up first.
+`backups/` is not in git, so copy the files somewhere outside this machine. Restore a backup
+with the app version that made it.
+
+## How it works
+
+```mermaid
+flowchart LR
+  B[Browser] --> A
+  C[Claude Code or scripts] -->|REST API| A
+  subgraph Docker
+    A[Hono app<br/>127.0.0.1:3100] --> D[(PostgreSQL 18)]
+  end
+```
+
+One container serves both the web app and the API.
+
+| Path | What it holds |
+|---|---|
+| `apps/api` | Hono API; also serves the built web app |
+| `apps/web` | React, TanStack Router and Query, Tailwind CSS |
+| `packages/db` | Drizzle schema and migrations |
+| `packages/shared` | Zod schemas, time and report logic used by both apps |
 
 ## Develop
+
+You need Node 24, pnpm, and Docker.
 
 ```sh
 pnpm install
@@ -29,7 +111,8 @@ pnpm db:dev:up      # Postgres on 5433
 pnpm dev            # API on 3100, web on 5173 (proxies /api)
 ```
 
-Checks:
+The development API also uses port 3100. Stop the Docker app first with
+`docker compose stop app`.
 
 ```sh
 pnpm test:db:up     # test Postgres on 54339
@@ -41,6 +124,7 @@ pnpm build
 
 ## Docs
 
-- API for scripts and Claude: `docs/API.md`
-- Specs and roadmap: `docs/plans/`
-- Claude Code skill for logging time: `.claude/skills/log-time/SKILL.md`
+- [API reference](docs/API.md) for scripts and Claude
+- [Overview](docs/plans/overview.md), [roadmap](docs/plans/roadmap.md), and specs in
+  [`docs/plans`](docs/plans)
+- [`log-time` skill](.claude/skills/log-time/SKILL.md) for Claude Code

@@ -28,7 +28,7 @@ Data can be backed up and restored with one command each.
 | Theme | Light and dark. `theme`: `system` (follows the OS) / `light` / `dark`, applied as `data-theme` on `<html>`. | Small cost; lets the user keep light mode when the OS is dark. |
 | Fonts | Bundled with `@fontsource-variable/inter` and `@fontsource-variable/space-grotesk`. No Google Fonts. | The app works offline and makes no outbound calls, like jangka. |
 | Backup | `pnpm backup` runs `pg_dump -Fc` inside the Postgres container into `./backups/jejak-<YYYY-MM-DD-HHmm>.dump` on the host. `pnpm restore <file>` restores it with `pg_restore --clean --if-exists`. `backups/` is gitignored. Manual, no scheduler. | Billing data lives in a Docker volume that `docker compose down -v` deletes without warning. A full dump also restores settings, which CSV can't. A scheduled backup can call the same script later. |
-| Name | Jejak ("trace, footprint"). Folder and repo `jejak`, packages `@jejak/*`. | Fits time tracking plus work notes, short, and matches the user's other project names. |
+| Name | Jejak ("trace, footprint"). Folder and repo `jejak-timesheet`, compose project `jejak`, packages `@jejak/*`. | Fits time tracking plus work notes, short, and matches the user's other project names. |
 
 ## Flow
 
