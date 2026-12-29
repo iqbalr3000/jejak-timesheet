@@ -1,9 +1,11 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  date,
   index,
   integer,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -61,6 +63,23 @@ export const entries = pgTable(
     check("entries_title_length", sql`char_length(${table.title}) between 1 and 200`),
     check("entries_ticket_format", sql`${table.ticket} ~ '^\\S{1,50}$'`),
     check("entries_note_length", sql`char_length(${table.note}) <= 5000`),
+  ],
+);
+
+export const daysOff = pgTable(
+  "days_off",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    reason: text("reason").notNull().default(""),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.date] }),
+    check("days_off_reason_length", sql`char_length(${table.reason}) <= 100`),
   ],
 );
 

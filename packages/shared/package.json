@@ -7,6 +7,7 @@
     "./errors": "./src/errors.ts",
     "./settings": "./src/settings.ts",
     "./entries": "./src/entries.ts",
+    "./days-off": "./src/days-off.ts",
     "./time": "./src/time.ts",
     "./report": "./src/report.ts"
   },

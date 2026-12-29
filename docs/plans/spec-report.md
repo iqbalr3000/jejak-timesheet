@@ -1,7 +1,7 @@
 ---
 status: built
-updated: 2026-12-16
-related: [overview.md, roadmap.md, spec-foundation.md, spec-tracking.md]
+updated: 2026-12-29
+related: [overview.md, roadmap.md, spec-foundation.md, spec-tracking.md, spec-days-off.md]
 ---
 
 # Spec — report
@@ -27,14 +27,14 @@ dialog.
 | Range | Presets This week, This month, Last month, plus Custom from–to. Default This month. Weeks start on Monday. | Covers the monthly report and quick checks. |
 | CSV | One row per finished entry: `Date, Start, End, Ticket, Task, Notes, Duration, Minutes`. `Duration` is `h:mm`; `Minutes` is an integer for exact sums in a spreadsheet. Served by the API, so the UI and Claude get the same file. No XLSX. | Excel and Sheets open CSV directly. |
 | PDF | The report page has a print stylesheet; "Download PDF" calls `window.print()` and the user picks Save as PDF. | No dependency and no bigger image; what's on screen is what prints. Server-side Chromium only pays off for automated PDFs (backlog). |
-| Report content | Header with the user's name, client and period; total; hours per ticket (entries without a ticket under "Other", listed last); entries grouped by day with a subtotal per day; grand total with the number of days. | What a client checks: the total, where the hours went, and day-level detail. |
+| Report content | Header with the user's name, client and period; total; entries grouped by day with a subtotal per day, days off included as rows; grand total with the number of days worked. No hours per ticket since 2026-12-29 (`spec-days-off.md`). | What a client checks: the total and day-level detail. |
 | Running timer | Left out of the report and the CSV until it stops. | A report must not change while it is being read. |
 | Rounding | None; exact minutes. | Matches tracking; export-time rounding is in the backlog. |
 
 ## Flow
 
-1. User opens Report → picks a range → `GET /api/entries?from&to` and `GET /api/me` →
-   `buildReport(entries, timezone)` from `packages/shared` groups and sums → page renders.
+1. User opens Report → picks a range → `GET /api/entries?from&to`, `GET /api/days-off?from&to` and
+   `GET /api/me` → `buildReport(entries, timezone, daysOff)` from `packages/shared` groups and sums → page renders.
    **(new)**
 2. "Download CSV" → browser navigates to `GET /api/reports/entries.csv?from&to` → file
    download. **(new)**
@@ -53,7 +53,8 @@ dialog.
     them as formulas.
   - Empty ticket is an empty field.
   - Range over 366 days or `from > to` → `400`.
-- No new endpoint for the on-screen report: it reuses `GET /api/entries`.
+- No new endpoint for the on-screen report: it reuses `GET /api/entries` and
+  `GET /api/days-off` (`spec-days-off.md`).
 
 ## UI
 
@@ -64,7 +65,6 @@ dialog.
 - Report body:
   - Header: "Timesheet", "<name> · for <client>" on the left; the period and the total on
     the right.
-  - "Hours per ticket": Ticket | Hours, sorted by hours descending, "Other" last.
   - "Entries by day": Time | Ticket | Task | Notes | Duration. A grey row per day with the
     day's subtotal, then its entries. The last row is the total with the number of days.
     The table scrolls sideways on phones; ticket and time don't wrap.
@@ -75,9 +75,8 @@ dialog.
 ## Tests
 
 - Unit (`packages/shared`):
-  - `buildReport`: groups by local day across midnight, subtotals per day, per-ticket
-    totals with "Other" last, grand total equal to the sum of rows, running entry
-    excluded.
+  - `buildReport`: groups by local day across midnight, subtotals per day, grand total
+    equal to the sum of rows, running entry excluded.
   - CSV formatter: quoting of comma, quote and newline; formula guard on `=SUM(1)`;
     `Minutes` integer; `Duration` `h:mm` (`0:45`, `1:05`, `10:00`).
 - Integration (api + test DB): CSV endpoint returns the header row, the right rows for the

@@ -1,3 +1,4 @@
+import type { DayOff } from "./days-off";
 import { formatClockDuration, localDate, localTime, minutesBetween } from "./time";
 
 export type ReportSourceEntry = {
@@ -20,9 +21,13 @@ export type ReportRow = {
   minutes: number;
 };
 
-export type ReportDay = { date: string; minutes: number; rows: ReportRow[] };
-export type TicketTotal = { ticket: string | null; minutes: number };
-export type Report = { days: ReportDay[]; tickets: TicketTotal[]; totalMinutes: number };
+export type ReportDay = {
+  date: string;
+  minutes: number;
+  rows: ReportRow[];
+  dayOff: DayOff | null;
+};
+export type Report = { days: ReportDay[]; workedDays: number; totalMinutes: number };
 
 const CSV_HEADER = ["Date", "Start", "End", "Ticket", "Task", "Notes", "Duration", "Minutes"];
 const FORMULA_PREFIX = /^[=+\-@]/;
@@ -41,38 +46,32 @@ function toRow(entry: ReportSourceEntry & { endedAt: Date }, timeZone: string): 
   };
 }
 
-function compareTickets(a: TicketTotal, b: TicketTotal): number {
-  if (a.ticket === null) {
-    return 1;
-  }
-
-  if (b.ticket === null) {
-    return -1;
-  }
-
-  return b.minutes - a.minutes || a.ticket.localeCompare(b.ticket);
-}
-
-export function buildReport(entries: ReportSourceEntry[], timeZone: string): Report {
+export function buildReport(
+  entries: ReportSourceEntry[],
+  timeZone: string,
+  daysOff: DayOff[] = [],
+): Report {
   const rows = entries
     .filter((entry): entry is ReportSourceEntry & { endedAt: Date } => entry.endedAt !== null)
     .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
     .map((entry) => toRow(entry, timeZone));
 
-  const days = new Map<string, ReportDay>();
-  const tickets = new Map<string | null, number>();
+  const days = new Map<string, ReportDay>(
+    daysOff.map((dayOff) => [dayOff.date, { date: dayOff.date, minutes: 0, rows: [], dayOff }]),
+  );
 
   for (const row of rows) {
-    const day = days.get(row.date) ?? { date: row.date, minutes: 0, rows: [] };
+    const day = days.get(row.date) ?? { date: row.date, minutes: 0, rows: [], dayOff: null };
     day.minutes += row.minutes;
     day.rows.push(row);
     days.set(row.date, day);
-    tickets.set(row.ticket, (tickets.get(row.ticket) ?? 0) + row.minutes);
   }
 
+  const sortedDays = [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+
   return {
-    days: [...days.values()],
-    tickets: [...tickets].map(([ticket, minutes]) => ({ ticket, minutes })).sort(compareTickets),
+    days: sortedDays,
+    workedDays: sortedDays.filter((day) => day.rows.length > 0).length,
     totalMinutes: rows.reduce((sum, row) => sum + row.minutes, 0),
   };
 }

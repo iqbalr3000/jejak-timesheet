@@ -21,5 +21,6 @@ scoped by `user_id`, so it can grow into a SaaS later.
   - `spec-tracking.md`: entries, timer, Today page, calendar
   - `spec-report.md`: report page, CSV, PDF via print
   - `spec-claude-input.md`: `docs/API.md` and the `log-time` skill
+  - `spec-days-off.md`: days off, report without hours per ticket, production rollout
 - Status and log: `docs/plans/roadmap.md`
 - Agreed prototype: https://claude.ai/artifact/6B3YoMBxYZVpsHAioCWtE1

@@ -1,3 +1,4 @@
+import { type DayOff, dayOffSchema } from "@jejak/shared/days-off";
 import {
   dayTotalSchema,
   type Entry,
@@ -56,6 +57,34 @@ export function useDays(range: DateRange) {
     queryKey: ["days", range.from, range.to],
     queryFn: () =>
       apiFetch(`/days?from=${range.from}&to=${range.to}`, { schema: z.array(dayTotalSchema) }),
+  });
+}
+
+export function useDaysOff(range: DateRange) {
+  return useQuery({
+    queryKey: ["days-off", range.from, range.to],
+    queryFn: () =>
+      apiFetch(`/days-off?from=${range.from}&to=${range.to}`, { schema: z.array(dayOffSchema) }),
+  });
+}
+
+export function useMarkDayOff() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ date, reason }: DayOff) =>
+      apiFetch(`/days-off/${date}`, { method: "PUT", body: { reason }, schema: dayOffSchema }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["days-off"] }),
+  });
+}
+
+export function useRemoveDayOff() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (date: string) =>
+      apiFetch(`/days-off/${date}`, { method: "DELETE", schema: noContent }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["days-off"] }),
   });
 }
 

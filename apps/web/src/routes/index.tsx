@@ -1,10 +1,17 @@
 import type { Entry } from "@jejak/shared/entries";
 import type { Settings } from "@jejak/shared/settings";
-import { addDays, entryMinutes, isDateString, isForgottenTimer } from "@jejak/shared/time";
+import {
+  addDays,
+  entryMinutes,
+  formatDuration,
+  isDateString,
+  isForgottenTimer,
+} from "@jejak/shared/time";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 
+import { DayOffControl } from "@/components/day-off-control";
 import { type DialogMode, EntryDialog } from "@/components/entry-dialog";
 import { EntryList } from "@/components/entry-list";
 import { ForgottenBanner } from "@/components/forgotten-banner";
@@ -13,7 +20,7 @@ import { DayProgress } from "@/components/progress";
 import { TimerCard } from "@/components/timer-card";
 import { isWorkDay, longDate, todayIn } from "@/lib/dates";
 import { useNow } from "@/lib/hooks";
-import { useEntries, useRunningTimer, useSettings } from "@/lib/queries";
+import { useDaysOff, useEntries, useRunningTimer, useSettings } from "@/lib/queries";
 
 const searchSchema = z.object({
   date: z.string().refine(isDateString).optional().catch(undefined),
@@ -56,10 +63,14 @@ function DayView({ settings }: { settings: Settings }) {
   const date = Route.useSearch().date ?? today;
   const isToday = date === today;
   const entries = useEntries({ from: date, to: date });
+  const daysOff = useDaysOff({ from: date, to: date });
+  const dayOff = daysOff.data?.[0];
+  const isWeeklyWorkDay = isWorkDay(date, settings.workDays);
   const navigate = useNavigate({ from: "/" });
   const [dialog, setDialog] = useState<DialogMode | null>(null);
   const [dismissedBannerFor, setDismissedBannerFor] = useState<string | null>(null);
   const list = entries.data ?? [];
+  const tracked = totalMinutes(list, now);
   const goTo = (target: string) =>
     navigate({ search: { date: target === today ? undefined : target } });
 
@@ -113,12 +124,25 @@ function DayView({ settings }: { settings: Settings }) {
             {isToday ? `${longDate(date)} ${date.slice(0, 4)}` : date.slice(0, 4)}
           </p>
         </div>
-        <DayProgress
-          tracked={totalMinutes(list, now)}
-          target={settings.dailyTargetMinutes}
-          isWorkDay={isWorkDay(date, settings.workDays)}
-        />
+        {daysOff.data ? (
+          <DayProgress
+            tracked={tracked}
+            target={settings.dailyTargetMinutes}
+            isWorkDay={isWeeklyWorkDay && !dayOff}
+            dayOff={dayOff}
+          />
+        ) : (
+          <p className="w-full max-w-90 min-w-55 flex-1 font-medium tabular-nums">
+            {formatDuration(tracked)}
+          </p>
+        )}
       </div>
+
+      {daysOff.isError && (
+        <p role="alert" className="mb-8 text-danger">
+          Couldn't load the day off status: {daysOff.error.message}
+        </p>
+      )}
 
       {isToday && (
         <TimerCard
@@ -135,10 +159,15 @@ function DayView({ settings }: { settings: Settings }) {
             ? "Entries"
             : `${list.length} ${list.length === 1 ? "entry" : "entries"}`}
         </h2>
-        <button type="button" className="btn" onClick={() => setDialog({ kind: "add", date })}>
-          <PlusIcon />
-          Add time
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {daysOff.data && (
+            <DayOffControl key={date} date={date} dayOff={dayOff} isWorkDay={isWeeklyWorkDay} />
+          )}
+          <button type="button" className="btn" onClick={() => setDialog({ kind: "add", date })}>
+            <PlusIcon />
+            Add time
+          </button>
+        </div>
       </div>
 
       {entries.isPending && <p className="text-muted">Loading entries…</p>}

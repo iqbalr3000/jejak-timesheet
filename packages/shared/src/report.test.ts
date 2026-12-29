@@ -39,6 +39,8 @@ const running = entry({
   endedAt: null,
 });
 
+const holiday = { date: "2026-12-17", reason: "Christmas" };
+
 describe("buildReport", () => {
   it("groups entries by the local day they start, with subtotals", () => {
     const report = buildReport([review, crossingMidnight, meeting], JAKARTA);
@@ -57,14 +59,34 @@ describe("buildReport", () => {
     expect([row?.start, row?.end]).toEqual(["23:50", "00:20"]);
   });
 
-  it("sorts tickets by hours with entries without a ticket last", () => {
-    const report = buildReport([crossingMidnight, meeting, review], JAKARTA);
+  it("lists a day off without hours between worked days", () => {
+    const later = entry({
+      id: "e",
+      startedAt: new Date("2026-12-18T02:00:00Z"),
+      endedAt: new Date("2026-12-18T03:00:00Z"),
+    });
+    const report = buildReport([later, meeting], JAKARTA, [holiday]);
 
-    expect(report.tickets).toEqual([
-      { ticket: "BSK-2", minutes: 120 },
-      { ticket: "BSK-1", minutes: 30 },
-      { ticket: null, minutes: 45 },
+    expect(report.days.map((day) => [day.date, day.minutes, day.dayOff])).toEqual([
+      ["2026-12-16", 45, null],
+      ["2026-12-17", 0, holiday],
+      ["2026-12-18", 60, null],
     ]);
+  });
+
+  it("keeps the entries and subtotal of a day off with hours", () => {
+    const workedDayOff = { date: "2026-12-16", reason: "" };
+    const [day] = buildReport([meeting, review], JAKARTA, [workedDayOff]).days;
+
+    expect([day?.minutes, day?.rows.map((row) => row.id), day?.dayOff]).toEqual([
+      165,
+      ["b", "c"],
+      workedDayOff,
+    ]);
+  });
+
+  it("counts only days with hours as worked", () => {
+    expect(buildReport([crossingMidnight, meeting], JAKARTA, [holiday]).workedDays).toBe(2);
   });
 
   it("leaves out a running entry", () => {
@@ -91,6 +113,12 @@ describe("reportToCsv", () => {
   it("writes one row per entry with h:mm duration and integer minutes", () => {
     expect(csvOf({ ...meeting, title: "Standup", ticket: "BSK-3" })[1]).toBe(
       "2026-12-16,09:00,09:45,BSK-3,Standup,,0:45,45",
+    );
+  });
+
+  it("writes no row for a day off", () => {
+    expect(reportToCsv(buildReport([meeting], JAKARTA, [holiday]))).toBe(
+      "Date,Start,End,Ticket,Task,Notes,Duration,Minutes\r\n2026-12-16,09:00,09:45,,Task,,0:45,45\r\n",
     );
   });
 

@@ -1,3 +1,4 @@
+import { dayOffLabel } from "@jejak/shared/days-off";
 import type { Entry } from "@jejak/shared/entries";
 import { buildReport, type Report } from "@jejak/shared/report";
 import type { Settings } from "@jejak/shared/settings";
@@ -14,7 +15,7 @@ import {
   shortDate,
   todayIn,
 } from "@/lib/dates";
-import { useEntries, useSettings } from "@/lib/queries";
+import { useDaysOff, useEntries, useSettings } from "@/lib/queries";
 
 const presets: { value: RangePreset; label: string }[] = [
   { value: "week", label: "This week" },
@@ -65,8 +66,15 @@ function ReportView({ settings }: { settings: Settings }) {
       ? { from: search.from ?? today, to: search.to ?? today }
       : presetRange(preset, today);
   const entries = useEntries(range);
-  const report = buildReport((entries.data ?? []).map(toSource), settings.timezone);
-  const isEmpty = report.days.length === 0;
+  const daysOff = useDaysOff(range);
+  const report = buildReport(
+    (entries.data ?? []).map(toSource),
+    settings.timezone,
+    daysOff.data ?? [],
+  );
+  const isEmpty = report.workedDays === 0;
+  const isPrintable = !isEmpty && entries.isSuccess && daysOff.isSuccess;
+  const loadError = entries.error ?? daysOff.error;
   const csvHref = `/api/reports/entries.csv?from=${range.from}&to=${range.to}`;
 
   const pickPreset = (value: RangePreset) =>
@@ -133,7 +141,7 @@ function ReportView({ settings }: { settings: Settings }) {
           <button
             type="button"
             className="btn btn-primary"
-            disabled={isEmpty}
+            disabled={!isPrintable}
             onClick={() => window.print()}
           >
             Download PDF
@@ -149,10 +157,12 @@ function ReportView({ settings }: { settings: Settings }) {
         </div>
       </div>
 
-      {entries.isPending && <p className="mt-5 text-muted">Loading entries…</p>}
-      {entries.isError && (
+      {(entries.isPending || daysOff.isPending) && (
+        <p className="mt-5 text-muted">Loading entries…</p>
+      )}
+      {loadError && (
         <p role="alert" className="mt-5 text-danger">
-          Couldn't load the report: {entries.error.message}
+          Couldn't load the report: {loadError.message}
         </p>
       )}
       {entries.isSuccess && isEmpty && (
@@ -161,7 +171,7 @@ function ReportView({ settings }: { settings: Settings }) {
           <p>Pick another range, or track time on the Today page.</p>
         </div>
       )}
-      {!isEmpty && (
+      {isPrintable && (
         <ReportPaper
           report={report}
           range={range}
@@ -206,26 +216,6 @@ function ReportPaper({
         </div>
       </header>
 
-      <h3 className="mb-3">Hours per ticket</h3>
-      <div className="mb-8 overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr>
-              <Th>Ticket</Th>
-              <Th right>Hours</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.tickets.map((item) => (
-              <tr key={item.ticket ?? "other"}>
-                <Td>{item.ticket ?? "Other"}</Td>
-                <Td right>{formatDuration(item.minutes)}</Td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
       <h3 className="mb-3">Entries by day</h3>
       <div className="overflow-x-auto">
         <table className="w-full min-w-155 border-collapse text-sm">
@@ -244,7 +234,7 @@ function ReportPaper({
             ))}
             <tr className="font-bold">
               <td colSpan={4} className="border-t-2 border-ink px-2 py-2">
-                Total · {report.days.length} {report.days.length === 1 ? "day" : "days"}
+                Total · {report.workedDays} {report.workedDays === 1 ? "day" : "days"}
               </td>
               <td className="border-t-2 border-ink px-2 py-2 text-right tabular-nums">
                 {formatDuration(report.totalMinutes)}
@@ -258,11 +248,15 @@ function ReportPaper({
 }
 
 function DayRows({ day }: { day: Report["days"][number] }) {
+  const heading = [dayLabel(day.date), day.dayOff && dayOffLabel(day.dayOff)]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <>
       <tr className="bg-surface font-semibold break-inside-avoid">
-        <Td colSpan={4}>{dayLabel(day.date)}</Td>
-        <Td right>{formatDuration(day.minutes)}</Td>
+        <Td colSpan={4}>{heading}</Td>
+        <Td right>{day.rows.length > 0 ? formatDuration(day.minutes) : ""}</Td>
       </tr>
       {day.rows.map((row) => (
         <tr key={row.id} className="break-inside-avoid">

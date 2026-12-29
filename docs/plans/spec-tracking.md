@@ -140,7 +140,8 @@ Today page (also used for any past day, minus the timer card):
 
 - Header: previous and next day buttons ("Back to today" when not on today), the heading
   "Today" or the long date, and the progress block: `2h 55m / 4h`, a bar, and "1h 5m to go",
-  "Target met" with a check, or "+35m over". Days off show the total and "No target (day off)".
+  "Target met" with a check, or "+35m over". Days outside `work_days` show the total
+  and "No target (day off)"; a marked day off shows its label (`spec-days-off.md`).
 - Timer card, idle: "What are you working on?" (autocomplete), "Ticket (optional)",
   "Note (you can fill it while it runs)", "Start timer". Validation errors under the field.
 - Timer card, running: green-tinted card with ticket chip, title, "Started 14:10" (or
@@ -167,7 +168,8 @@ Calendar page:
 - Month heading with previous and next buttons, and a "Report for this month" link.
 - Three figures: tracked total, days worked, days at target (up to today).
 - Grid Mon–Sun. A cell shows the day number, total, and a status with text: "+36m" with a
-  check, "58m short", "In progress" (today), or "Day off". Work days get a mini bar. Today
+  check, "58m short", "In progress" (today), or "Day off" (the reason, on a
+  marked day off: `spec-days-off.md`). Work days get a mini bar. Today
   has an accent border. Days off have a grey ground. Each cell is a link to that day with an
   `aria-label` like "3 December 2026: 4h 14m tracked".
 - On phones, cells shrink and the status text hides; total and bar stay.
@@ -202,5 +204,5 @@ Calendar page:
 
 ## Out of scope
 
-Week view, categories, ticket links, days off or holidays, rounding (all in the backlog);
-reports and CSV (`spec-report.md`); Claude input (`spec-claude-input.md`).
+Week view, categories, ticket links, rounding (all in the backlog); days off
+(`spec-days-off.md`); reports and CSV (`spec-report.md`); Claude input (`spec-claude-input.md`).

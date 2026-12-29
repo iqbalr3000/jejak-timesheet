@@ -125,6 +125,24 @@ curl 'http://localhost:3100/api/days?from=2026-12-01&to=2026-12-31'
 
 Only days with entries. The running entry counts up to now.
 
+### Days off
+
+```sh
+curl 'http://localhost:3100/api/days-off?from=2026-12-01&to=2026-12-31'
+# 200 [{"date":"2026-12-25","reason":"Christmas"}]
+
+curl -X PUT -H 'content-type: application/json' \
+  -d '{"reason":"Christmas"}' http://localhost:3100/api/days-off/2026-12-25
+# 200 {"date":"2026-12-25","reason":"Christmas"}
+
+curl -X DELETE http://localhost:3100/api/days-off/2026-12-25
+# 204 · 404 when the date isn't marked
+```
+
+A day off is a whole date without a target; one date per request. `reason` is optional, at
+most 100 characters, and the client sees it in the report. `PUT` on a marked date replaces
+its reason. Entries on a day off still count.
+
 ### CSV report
 
 ```sh
@@ -137,5 +155,5 @@ Date,Start,End,Ticket,Task,Notes,Duration,Minutes
 2026-12-16,09:15,10:40,BSK-412,Fix retry,"Idempotency key, tests",1:25,85
 ```
 
-Finished entries only, in the user's timezone. Text starting with `=`, `+`, `-` or `@` gets a
+Finished entries only (no rows for days off), in the user's timezone. Text starting with `=`, `+`, `-` or `@` gets a
 leading `'` so spreadsheets don't run it as a formula.

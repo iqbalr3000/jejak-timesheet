@@ -15,6 +15,7 @@ import type pg from "pg";
 import { currentUser } from "./lib/current-user";
 import { localOnly } from "./lib/local-only";
 import type { Logger } from "./logger";
+import { dayOffRoutes } from "./routes/days-off";
 import { entryRoutes } from "./routes/entries";
 import { healthRoutes } from "./routes/health";
 import { insightRoutes } from "./routes/insights";
@@ -125,6 +126,7 @@ export function createApp(deps: AppDeps) {
   app.route("/api/me", meRoutes(routeDeps));
   app.route("/api/entries", entryRoutes(routeDeps));
   app.route("/api/timer", timerRoutes(routeDeps));
+  app.route("/api/days-off", dayOffRoutes(routeDeps));
   app.route("/api", insightRoutes(routeDeps));
 
   if (webDistDir) {

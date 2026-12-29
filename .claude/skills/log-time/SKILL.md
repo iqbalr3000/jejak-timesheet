@@ -1,6 +1,6 @@
 ---
 name: log-time
-description: Logs work into the user's local Jejak timesheet through its REST API — add or edit time blocks, start or stop the timer, read a day, or draft entries from the day's git commits. Use when the user asks to log or fill in time ("log time", "isi timesheet", "catat jam", "start timer", "stop timer", "what did I log today", "isi dari commit hari ini").
+description: Logs work into the user's local Jejak timesheet through its REST API — add or edit time blocks, start or stop the timer, read a day, mark days off, or draft entries from the day's git commits. Use when the user asks to log or fill in time ("log time", "isi timesheet", "catat jam", "start timer", "stop timer", "what did I log today", "isi dari commit hari ini") or to mark a day off ("tandai libur", "aku cuti tanggal X").
 ---
 
 # Log time
@@ -35,6 +35,14 @@ the first call in a session.
   commit subjects.
 - Commit times only hint at when work happened. Propose start and end, flag them as
   estimates, and let the user correct them.
+
+## Marking days off
+
+- Read `GET /api/days-off?from&to` first, then propose a table of `Date | Reason` and wait
+  for approval as in steps 3 and 4. Leave out dates outside the user's `workDays`; they
+  have no target already.
+- Say that the client sees the reason in the report. No reason given → leave it empty.
+- Send one `PUT /api/days-off/<date>` per date, then read the range back.
 
 ## Errors
 

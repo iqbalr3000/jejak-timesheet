@@ -1,3 +1,4 @@
+import { type DayOff, dayOffLabel } from "@jejak/shared/days-off";
 import { formatDuration } from "@jejak/shared/time";
 
 import { CheckIcon } from "./icons";
@@ -50,16 +51,20 @@ export function DayProgress({
   tracked,
   target,
   isWorkDay,
+  dayOff,
 }: {
   tracked: number;
   target: number;
   isWorkDay: boolean;
+  dayOff?: DayOff;
 }) {
   if (!isWorkDay) {
     return (
       <div className="flex w-full max-w-90 min-w-55 flex-1 justify-between gap-2 font-medium">
         <span className="tabular-nums">{formatDuration(tracked)}</span>
-        <span className="text-muted">No target (day off)</span>
+        <span className="min-w-0 text-right break-words text-muted">
+          {dayOff ? dayOffLabel(dayOff) : "No target (day off)"}
+        </span>
       </div>
     );
   }

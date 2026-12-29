@@ -12,6 +12,7 @@ the user:** the commit message draft includes it, and the user's "commit" approv
 | 2 | Tracking: timer, entries, Today page, calendar | [spec](spec-tracking.md) | built |
 | 3 | Report: report page, CSV, PDF via print | [spec](spec-report.md) | built |
 | 4 | Claude input: `docs/API.md`, `log-time` skill | [spec](spec-claude-input.md) | built |
+| 5 | Days off: mark a date as off, shown on the calendar and in the report | [spec](spec-days-off.md) | building |
 
 ## Releases
 
@@ -27,7 +28,7 @@ Not specced or ordered yet; each becomes a feature with its own spec when picked
 | Auth (login, multi-user) | feature | Needed before any non-localhost deployment / SaaS. Rows are already scoped by `user_id`. |
 | Entry categories (Meeting, Review, Support, …) | feature | Only if the client asks for hours per kind of work. |
 | MCP server | feature | Wraps the REST API as tools for Claude Desktop/claude.ai. Only if input outside Claude Code is needed. |
-| Days off / public holidays | feature | Mark a work day as off so it has no target. |
+| Automatic public holidays | feature | Fill days off from a holiday calendar; needs an outside data source. |
 | Week view | feature | Time-axis blocks; drag/resize must respect the overlap rule. |
 | Export rounding | feature | Option at export (15/30 min); decide per-row vs per-day rounding. Only if the client asks. |
 | Server-side PDF | feature | Headless Chromium like jangka; for PDFs via API or scheduled reports. |
@@ -44,3 +45,4 @@ Completed work (as confirmed by the user).
 | 2026-12-16 | Re-review SHIP; UI tune | All 8 findings confirmed fixed. Dark mode more readable (bg #202327, brighter text, `field-line` input border ≥3:1, `placeholder` token), spacing trimmed back, 15px root size on desktop. Open from review: running-note autosave can overwrite a note saved elsewhere, print preview dark in Dark theme, field errors not announced. |
 | 2026-12-16 | Review W1, W2, W4 fixed | Running note only saves local edits and adopts newer server notes (note-sync + tests); print preview uses explicit light tokens (`paper-light`); field errors use `role="alert"`. Palette comparison for the color redesign: https://claude.ai/artifact/VQfLk2dviCtcz3wAHC7oU7 |
 | 2026-12-16 | Palette A applied | Slate neutrals + muted emerald in both themes, print-preview paper and favicon updated; spec tokens updated. |
+| 2026-12-29 | 5 stage 1: days off | Mark a date as a day off with an optional reason; no target on the day page and calendar, own row in the report and PDF, CSV unchanged. "Hours per ticket" removed from the report. Migration `0001_days_off` (new table only), rehearsed on a restored production backup: entries identical. Review SHIP, small findings fixed. Production not updated yet (stage 2). |

@@ -1,3 +1,4 @@
+import { type DayOff, dayOffLabel } from "@jejak/shared/days-off";
 import type { Settings } from "@jejak/shared/settings";
 import { formatDuration, isoWeekday } from "@jejak/shared/time";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -14,7 +15,7 @@ import {
   monthTitle,
   todayIn,
 } from "@/lib/dates";
-import { useDays, useSettings } from "@/lib/queries";
+import { useDays, useDaysOff, useSettings } from "@/lib/queries";
 
 const searchSchema = z.object({
   month: z
@@ -46,14 +47,17 @@ function CalendarView({ settings }: { settings: Settings }) {
   const month = Route.useSearch().month ?? monthOf(today);
   const navigate = useNavigate({ from: "/calendar" });
   const days = useDays(monthRange(month));
+  const daysOff = useDaysOff(monthRange(month));
   const totals = new Map((days.data ?? []).map((day) => [day.date, day.minutes]));
+  const dayOffByDate = new Map((daysOff.data ?? []).map((dayOff) => [dayOff.date, dayOff]));
+  const hasTarget = (day: string) => isWorkDay(day, settings.workDays) && !dayOffByDate.has(day);
   const target = settings.dailyTargetMinutes;
   const monthDays = monthGrid(month).filter((day): day is string => day !== null);
   const pastDays = monthDays.filter((day) => day <= today);
   const trackedTotal = pastDays.reduce((sum, day) => sum + (totals.get(day) ?? 0), 0);
   const daysWorked = pastDays.filter((day) => (totals.get(day) ?? 0) > 0).length;
   const daysAtTarget = pastDays.filter(
-    (day) => isWorkDay(day, settings.workDays) && (totals.get(day) ?? 0) >= target,
+    (day) => hasTarget(day) && (totals.get(day) ?? 0) >= target,
   ).length;
   const goToMonth = (offset: number) => navigate({ search: { month: addMonths(month, offset) } });
 
@@ -88,7 +92,7 @@ function CalendarView({ settings }: { settings: Settings }) {
         {[
           [formatDuration(trackedTotal), "tracked"],
           [String(daysWorked), "days worked"],
-          [String(daysAtTarget), "days at target"],
+          [daysOff.data ? String(daysAtTarget) : "–", "days at target"],
         ].map(([value, label]) => (
           <div
             key={label}
@@ -107,6 +111,11 @@ function CalendarView({ settings }: { settings: Settings }) {
           Couldn't load totals: {days.error.message}
         </p>
       )}
+      {daysOff.isError && (
+        <p role="alert" className="mb-3 text-danger">
+          Couldn't load days off: {daysOff.error.message}
+        </p>
+      )}
 
       <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
         {weekdays.map((weekday) => (
@@ -123,7 +132,9 @@ function CalendarView({ settings }: { settings: Settings }) {
             target={target}
             isToday={day === today}
             isFuture={day > today}
-            isWorkDay={isWorkDay(day, settings.workDays)}
+            isWorkDay={hasTarget(day)}
+            dayOff={dayOffByDate.get(day)}
+            areDaysOffLoaded={daysOff.data !== undefined}
           />
         ))}
       </div>
@@ -139,6 +150,8 @@ function DayCell({
   isToday,
   isFuture,
   isWorkDay,
+  dayOff,
+  areDaysOffLoaded,
 }: {
   day: string;
   startColumn?: number;
@@ -147,16 +160,19 @@ function DayCell({
   isToday: boolean;
   isFuture: boolean;
   isWorkDay: boolean;
+  dayOff?: DayOff;
+  areDaysOffLoaded: boolean;
 }) {
   const dayNumber = Number(day.slice(8));
   const tracked = minutes > 0 ? formatDuration(minutes) : "nothing";
-  const showProgress = isWorkDay && !isFuture;
+  const spokenDayOff = dayOff ? `, ${dayOffLabel(dayOff)}` : "";
+  const showProgress = areDaysOffLoaded && isWorkDay && !isFuture;
 
   return (
     <Link
       to="/"
       search={{ date: day }}
-      aria-label={`${dayNumber} ${monthTitle(day.slice(0, 7))}: ${tracked} tracked`}
+      aria-label={`${dayNumber} ${monthTitle(day.slice(0, 7))}: ${tracked} tracked${spokenDayOff}`}
       style={startColumn ? { gridColumnStart: startColumn } : undefined}
       className={`flex min-h-18 flex-col gap-1 rounded-lg border p-1.5 text-left hover:border-muted sm:min-h-24 sm:p-2 ${isWorkDay ? "bg-bg" : "bg-surface"} ${isToday ? "border-2 border-accent" : "border-line"}`}
     >
@@ -166,7 +182,11 @@ function DayCell({
           {formatDuration(minutes)}
         </span>
       )}
-      {!isWorkDay && <span className="hidden text-[13px] text-muted sm:block">Day off</span>}
+      {!isWorkDay && (
+        <span className="hidden text-[13px] break-words text-muted sm:line-clamp-2">
+          {dayOff?.reason || "Day off"}
+        </span>
+      )}
       {showProgress && <CellStatus minutes={minutes} target={target} isToday={isToday} />}
       {showProgress && (
         <div className="mt-auto" aria-hidden="true">
