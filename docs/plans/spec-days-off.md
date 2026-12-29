@@ -1,5 +1,5 @@
 ---
-status: building
+status: built
 updated: 2026-12-29
 related: [overview.md, roadmap.md, spec-tracking.md, spec-report.md]
 ---
