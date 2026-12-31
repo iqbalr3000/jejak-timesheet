@@ -1,7 +1,8 @@
+import { URL_PATTERN } from "@jejak/shared/links";
+
 export type NotePart = { text: string; url?: string };
 export type NoteLink = { url: string; label: string };
 
-const URL_PATTERN = /https?:\/\/[^\s<>"]+/g;
 const TRAILING_MARKS = ".,;:!?'*_";
 const FOLD_LINES = 6;
 const FOLD_CHARACTERS = 480;

@@ -7,6 +7,7 @@ import {
   keepText,
   keptText,
   saveKeptText,
+  sendKeptText,
   subscribeToTexts,
   unsavedText,
 } from "./unsaved-text";
@@ -28,6 +29,39 @@ function pendingSave() {
 const rules = { saved: "Login", validate: () => undefined };
 
 afterEach(forgetUnsavedTexts);
+
+describe("sendKeptText", () => {
+  const validate = () => undefined;
+
+  it("sends nothing more until the first answer is there, whatever was typed", async () => {
+    const { save, resolve } = pendingSave();
+    keepText(ID, "Hi");
+
+    const first = sendKeptText(ID, { validate, send: save });
+    keepText(ID, "Hi!");
+    const second = await sendKeptText(ID, { validate, send: save });
+    resolve();
+
+    expect(second).toEqual({ outcome: "unchanged" });
+    expect(await first).toEqual({ outcome: "saved" });
+    expect(save.mock.calls).toEqual([["Hi"]]);
+  });
+
+  it("can send again after a failure, with the text still there", async () => {
+    const { save, reject } = pendingSave();
+    keepText(ID, "Hi");
+
+    const first = sendKeptText(ID, { validate, send: save });
+    reject(new Error("Couldn't reach the server"));
+    await first;
+    const send = vi.fn((_text: string) => Promise.resolve());
+    const second = await sendKeptText(ID, { validate, send });
+
+    expect(second).toEqual({ outcome: "saved" });
+    expect(send.mock.calls).toEqual([["Hi"]]);
+    expect(unsavedText(ID)).toBeNull();
+  });
+});
 
 describe("saveKeptText", () => {
   it("sends a text once when a second field takes over during the save", async () => {

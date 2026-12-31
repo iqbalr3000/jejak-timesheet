@@ -1,5 +1,5 @@
 ---
-status: building
+status: built
 updated: 2026-12-31
 related: [overview.md, roadmap.md, spec-task-manager.md, spec-projects.md, spec-tasks.md, spec-auth.md, spec-days-off.md, spec-report.md]
 ---

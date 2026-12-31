@@ -82,7 +82,7 @@ type DayClientsProps = { settings: Settings; date: string; now: Date };
 export function DayClients({ settings, date, now }: DayClientsProps) {
   const projectList = useProjects();
   const projects = projectList.data ?? [];
-  const limitsError = useLimits().error;
+  const limits = useLimits();
   const timer = useRunningTimer().data;
   const usage = useDayUsage(date, now);
   const isToday = date === todayIn(settings.timezone, now);
@@ -94,13 +94,13 @@ export function DayClients({ settings, date, now }: DayClientsProps) {
   }
 
   if (!usage) {
-    const error = projectList.error ?? limitsError;
+    const hasFailed = [projectList, limits].some(({ isFetched, data }) => isFetched && !data);
 
     return (
       <div className="min-h-16 w-full max-w-95 min-w-55 flex-1">
-        {error && (
+        {hasFailed && (
           <p role="alert" className="text-danger">
-            Couldn't load your daily limits: {error.message}
+            Couldn't load your daily limits. Reload to try again.
           </p>
         )}
       </div>

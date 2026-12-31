@@ -10,6 +10,7 @@
     "./entries": "./src/entries.ts",
     "./days-off": "./src/days-off.ts",
     "./limits": "./src/limits.ts",
+    "./links": "./src/links.ts",
     "./projects": "./src/projects.ts",
     "./task-events": "./src/task-events.ts",
     "./task-ref": "./src/task-ref.ts",

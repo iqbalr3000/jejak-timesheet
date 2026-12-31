@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { URL_PATTERN } from "./links";
+
 export const MAX_COMMENT_LENGTH = 5000;
 export const EVENT_KINDS = [
   "comment",
@@ -74,7 +76,6 @@ type NamedPerson = { id: string; name: string };
 export type Mention = { start: number; end: number; personIds: string[] };
 
 const NAME_CHARACTER = /[\p{L}\p{N}_]/u;
-const URL_PATTERN = /https?:\/\/[^\s<>"]+/g;
 
 export function findMentions(comment: string, people: NamedPerson[]): Mention[] {
   const text = comment.replace(URL_PATTERN, (url) => " ".repeat(url.length));

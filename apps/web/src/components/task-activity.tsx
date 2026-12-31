@@ -17,7 +17,7 @@ import { startedLabel } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
 import { useSettings } from "@/lib/queries";
 import { commentParts, completeMention, eventText, peopleToMention } from "@/lib/task-events";
-import { keepText, keptText, saveKeptText, subscribeToTexts } from "@/lib/unsaved-text";
+import { keepText, keptText, sendKeptText, subscribeToTexts } from "@/lib/unsaved-text";
 
 import { AlertBox } from "./alert-box";
 import { Avatar } from "./avatar";
@@ -137,19 +137,14 @@ function CommentForm({ task }: { task: TaskDetail }) {
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
 
-    if (isSending) {
-      return;
-    }
-
     if (text.trim() === "") {
       field.current?.focus();
       return;
     }
 
-    const result = await saveKeptText(id, {
-      saved: "",
+    const result = await sendKeptText(id, {
       validate: (body) => createCommentSchema.safeParse({ body }).error?.issues[0]?.message,
-      save: async (body) => {
+      send: async (body) => {
         const { notified } = await addComment.mutateAsync(body);
         const names = notified.map((personId) => nameOf(personId) ?? "Someone");
 

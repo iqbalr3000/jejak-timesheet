@@ -44,8 +44,8 @@ export function ForgottenTimer({ settings }: { settings: Settings }) {
 
   if (
     running === null ||
-    projects.isPending ||
-    limits.isPending ||
+    !projects.isFetched ||
+    !limits.isFetched ||
     dismissedFor === running.id ||
     !isForgottenTimer(new Date(running.startedAt), now, settings.timezone)
   ) {

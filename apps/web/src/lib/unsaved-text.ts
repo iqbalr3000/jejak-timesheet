@@ -61,6 +61,19 @@ export function forgetUnsavedTexts(): void {
   announce();
 }
 
+type SendRules = {
+  validate: SaveRules["validate"];
+  send: SaveRules["save"];
+};
+
+export async function sendKeptText(id: string, { validate, send }: SendRules): Promise<SaveResult> {
+  if (texts.get(id)?.savingText !== undefined) {
+    return { outcome: "unchanged" };
+  }
+
+  return saveKeptText(id, { saved: "", validate, save: send });
+}
+
 export async function saveKeptText(
   id: string,
   { saved, validate, save }: SaveRules,

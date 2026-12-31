@@ -113,6 +113,23 @@ describe("PUT /api/people/:id/limits/:clientId", () => {
       expect(await storedLimits()).toEqual([{ validFrom: "2026-12-16", dailyMinutes: 360 }]);
     });
 
+    it("leaves later limits of other people and other clients alone", async () => {
+      const northwind = await insertClient("Northwind");
+      const later = { validFrom: "2026-12-17", dailyMinutes: 60 };
+      await db.insert(clientLimits).values([
+        { ...later, userId: memberId, clientId: northwind },
+        { ...later, userId: ownerId, clientId: acme },
+      ]);
+
+      await setLimit(memberId, 360, {}, lateEvening);
+
+      expect(await storedLimits()).toEqual([
+        { validFrom: "2026-12-16", dailyMinutes: 360 },
+        later,
+        later,
+      ]);
+    });
+
     it("stays removed the next day", async () => {
       await call(lateEvening, "DELETE", limitPath(memberId));
 

@@ -180,6 +180,14 @@ function LimitRow(props: LimitRowProps) {
     }
   };
 
+  const remove = () => {
+    if (!isSaving) {
+      setTyped(null);
+      setError(undefined);
+      onRemove();
+    }
+  };
+
   const saveOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
       event.currentTarget.blur();
@@ -221,9 +229,9 @@ function LimitRow(props: LimitRowProps) {
           type="button"
           className="btn btn-ghost btn-icon"
           aria-label={`Remove the ${client.name} limit for ${personName}`}
-          disabled={isSaving}
+          aria-disabled={isSaving}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={onRemove}
+          onClick={remove}
         >
           <CloseIcon />
         </button>
