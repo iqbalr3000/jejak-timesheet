@@ -13,6 +13,9 @@ the user:** the commit message draft includes it, and the user's "commit" approv
 | 3 | Report: report page, CSV, PDF via print | [spec](spec-report.md) | built |
 | 4 | Claude input: `docs/API.md`, `log-time` skill | [spec](spec-claude-input.md) | built |
 | 5 | Days off: mark a date as off, shown on the calendar and in the report | [spec](spec-days-off.md) | done |
+| 6 | Login and team: accounts, invites, roles, public address | [spec](spec-auth.md) | spec |
+| 7 | Projects: client per project, report filter, daily target per project | [spec](spec-projects.md) | spec |
+| 8 | Tasks: board, custom statuses, assignee, timer from a task | [spec](spec-tasks.md) | spec |
 
 ## Releases
 
@@ -25,7 +28,7 @@ Not specced or ordered yet; each becomes a feature with its own spec when picked
 
 | Item | Kind | Notes |
 |---|---|---|
-| Auth (login, multi-user) | feature | Needed before any non-localhost deployment / SaaS. Rows are already scoped by `user_id`. |
+| Public release | feature | Published Docker image, install guide, MIT license. After milestone 8. |
 | Entry categories (Meeting, Review, Support, …) | feature | Only if the client asks for hours per kind of work. |
 | MCP server | feature | Wraps the REST API as tools for Claude Desktop/claude.ai. Only if input outside Claude Code is needed. |
 | Automatic public holidays | feature | Fill days off from a holiday calendar; needs an outside data source. |

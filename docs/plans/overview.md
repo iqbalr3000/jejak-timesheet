@@ -6,6 +6,9 @@ target on a month calendar, and export a timesheet (CSV, or PDF via print) for a
 range. It runs locally with Docker, with one default user and no login. Every row is
 scoped by `user_id`, so it can grow into a SaaS later.
 
+Direction agreed on 2026-12-31: an open source, self-hosted task manager and timesheet for a
+team, one install per team (milestones 6–8 in the roadmap).
+
 ## Stack
 
 - Language / framework: TypeScript; `apps/api` Hono, `apps/web` Vite + React + TanStack
@@ -22,5 +25,8 @@ scoped by `user_id`, so it can grow into a SaaS later.
   - `spec-report.md`: report page, CSV, PDF via print
   - `spec-claude-input.md`: `docs/API.md` and the `log-time` skill
   - `spec-days-off.md`: days off, report without hours per ticket, production rollout
+  - `spec-auth.md`: login, team, roles, public address, API tokens (not built yet)
+  - `spec-projects.md`: projects on entries, report per project, daily target (not built yet)
+  - `spec-tasks.md`: tasks, board, custom statuses, timer from a task (not built yet)
 - Status and log: `docs/plans/roadmap.md`
 - Agreed prototype: https://claude.ai/artifact/6B3YoMBxYZVpsHAioCWtE1
