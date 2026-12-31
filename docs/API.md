@@ -210,7 +210,7 @@ curl -X DELETE http://localhost:3100/api/entries/<id>
 
 `POST /entries` needs both `startedAt` and `endedAt`; running entries come only from the
 timer. `PATCH` takes any of `title`, `ticket`, `note`, `startedAt`, `endedAt`; setting
-`endedAt` on the running entry stops it (not in the future).
+`endedAt` on the running entry stops it. Neither time of a running entry can be in the future.
 
 ### Timer
 

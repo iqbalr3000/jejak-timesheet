@@ -37,13 +37,17 @@ export function safeRedirectPath(value: string | undefined): string {
   return value;
 }
 
+export function switchAccount(queryClient: QueryClient, settings: Settings): void {
+  queryClient.clear();
+  queryClient.setQueryData(SETTINGS_KEY, settings);
+}
+
 export function useEnterApp() {
   const queryClient = useQueryClient();
   const router = useRouter();
 
   return (settings: Settings, redirect?: string) => {
-    queryClient.clear();
-    queryClient.setQueryData(SETTINGS_KEY, settings);
+    switchAccount(queryClient, settings);
     router.history.replace(safeRedirectPath(redirect));
   };
 }

@@ -3,7 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 
 import { leaveApp } from "@/lib/access";
 import { useLogout } from "@/lib/account-queries";
-import { errorMessage } from "@/lib/api";
+import { errorMessage, hasErrorCode } from "@/lib/api";
 
 import { useToast } from "./toast";
 
@@ -17,7 +17,11 @@ export function AccountSection({ email }: { email: string }) {
     logout.mutate(undefined, {
       onSuccess: () =>
         void leaveApp(queryClient, () => router.navigate({ to: "/login", replace: true })),
-      onError: (error) => toast({ message: `You're still signed in. ${errorMessage(error)}` }),
+      onError: (error) => {
+        if (!hasErrorCode(error, "unauthorized")) {
+          toast({ message: `You're still signed in. ${errorMessage(error)}` });
+        }
+      },
     });
 
   return (

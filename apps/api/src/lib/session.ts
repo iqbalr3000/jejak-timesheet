@@ -4,7 +4,9 @@ import { and, eq, gt } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 
-import type { RouteDeps, SignedInUser } from "../types";
+import { invalidCredentials } from "../services/login";
+import { lockUser } from "../services/users";
+import type { RouteDeps, SignedInUser, VerifiedAccount } from "../types";
 import { generateToken, hashToken } from "./credentials";
 
 export const SESSION_COOKIE = "jejak_session";
@@ -32,15 +34,27 @@ function expiryFrom(now: Date): Date {
   return new Date(now.getTime() + SESSION_DAYS * DAY_MS);
 }
 
-export async function startSession(c: Context, deps: RouteDeps, userId: string): Promise<void> {
+export async function startSession(
+  c: Context,
+  deps: RouteDeps,
+  account: VerifiedAccount,
+): Promise<void> {
   const token = generateToken();
   const now = deps.now();
 
-  await deps.db.insert(sessions).values({
-    tokenHash: hashToken(token),
-    userId,
-    expiresAt: expiryFrom(now),
-    extendedAt: now,
+  await deps.db.transaction(async (tx) => {
+    const user = await lockUser(tx, account.userId);
+
+    if (!user?.isActive || user.passwordHash !== account.passwordHash) {
+      throw invalidCredentials();
+    }
+
+    await tx.insert(sessions).values({
+      tokenHash: hashToken(token),
+      userId: account.userId,
+      expiresAt: expiryFrom(now),
+      extendedAt: now,
+    });
   });
   setSessionCookie(c, token, deps.publicUrl);
 }

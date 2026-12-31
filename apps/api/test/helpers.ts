@@ -4,6 +4,7 @@ import { entrySchema, overlapDetailsSchema, timerStartResponseSchema } from "@je
 import { errorResponseSchema } from "@jejak/shared/errors";
 import type pg from "pg";
 import pino from "pino";
+import { expect, vi } from "vitest";
 import { z } from "zod";
 
 import { createApp } from "../src/app";
@@ -106,6 +107,18 @@ async function createSignedInUser(
   });
 
   return user.id;
+}
+
+export async function waitForBlockedQueries(pool: pg.Pool, count: number): Promise<void> {
+  const countBlocked = async () => {
+    const { rowCount } = await pool.query(
+      "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+    );
+
+    return rowCount;
+  };
+
+  await vi.waitFor(async () => expect(await countBlocked()).toBe(count), { timeout: 4_000 });
 }
 
 export async function resetWithDefaultUser(db: Database, pool: pg.Pool): Promise<string> {

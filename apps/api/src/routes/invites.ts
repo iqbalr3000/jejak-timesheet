@@ -13,9 +13,9 @@ export function inviteRoutes(deps: RouteDeps) {
   return new Hono<AppEnv>()
     .get("/:token", async (c) => c.json(await previewInvite(db, c.req.param("token"), now())))
     .post("/:token/accept", zValidate("json", acceptInviteSchema), async (c) => {
-      const userId = await acceptInvite(db, c.req.param("token"), c.req.valid("json"), now());
-      await startSession(c, deps, userId);
+      const account = await acceptInvite(db, c.req.param("token"), c.req.valid("json"), now());
+      await startSession(c, deps, account);
 
-      return c.json(await getSettings(db, userId));
+      return c.json(await getSettings(db, account.userId));
     });
 }

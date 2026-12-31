@@ -2,6 +2,7 @@ import { createDb } from "@jejak/db";
 import { AppError } from "@jejak/shared/errors";
 
 import { loadEnv } from "./lib/load-env";
+import { createLogger } from "./logger";
 import { createOwnerResetLink } from "./services/invites";
 
 const env = loadEnv();
@@ -16,12 +17,13 @@ try {
 
   console.log(`Open this link to set a new password. It works once, until ${link.expiresAt}:`);
   console.log(link.url);
-} catch (error) {
-  if (!(error instanceof AppError)) {
-    throw error;
+} catch (err) {
+  if (err instanceof AppError) {
+    console.error(err.message);
+  } else {
+    createLogger({ level: "error", pretty: false }).error({ err }, "no reset link was created");
   }
 
-  console.error(error.message);
   process.exitCode = 1;
 } finally {
   await pool.end();

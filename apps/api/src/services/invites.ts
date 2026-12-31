@@ -7,13 +7,17 @@ import type {
   PendingInvite,
 } from "@jejak/shared/auth";
 import { AppError } from "@jejak/shared/errors";
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { generateToken, hashPassword, hashToken } from "../lib/credentials";
 import { isPgViolation, PG_UNIQUE_VIOLATION } from "../lib/pg-error";
-import type { RouteDeps } from "../types";
+import type { RouteDeps, VerifiedAccount } from "../types";
+import { lockUser } from "./users";
 
 const LINK_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Arbitrary constant that keeps these per-email locks apart from other advisory locks.
+const INVITE_LOCK_CLASS = 7_302_118;
 
 type LinkDeps = Pick<RouteDeps, "db" | "now" | "publicUrl">;
 
@@ -50,6 +54,9 @@ export async function createInvite(
   createdBy: string,
 ): Promise<InviteLink> {
   return deps.db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(${INVITE_LOCK_CLASS}::int, hashtext(${email}))`,
+    );
     const [existing] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
 
     if (existing) {
@@ -66,11 +73,7 @@ export async function createResetLink(
   createdBy: string,
 ): Promise<InviteLink> {
   return deps.db.transaction(async (tx) => {
-    const [person] = await tx
-      .select({ email: users.email, isActive: users.isActive })
-      .from(users)
-      .where(eq(users.id, userId))
-      .for("update");
+    const person = await lockUser(tx, userId);
 
     if (!person?.email) {
       throw new AppError("not_found", 404, "Person not found");
@@ -85,7 +88,10 @@ export async function createResetLink(
 }
 
 export async function createOwnerResetLink(deps: LinkDeps): Promise<InviteLink> {
-  const [owner] = await deps.db.select({ id: users.id }).from(users).where(eq(users.role, "owner"));
+  const [owner] = await deps.db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.role, "owner"), isNotNull(users.passwordHash)));
 
   if (!owner) {
     throw new AppError("not_found", 404, "There is no owner account yet");
@@ -185,7 +191,7 @@ export async function acceptInvite(
   token: string,
   input: AcceptInvite,
   now: Date,
-): Promise<string> {
+): Promise<VerifiedAccount> {
   const { kind } = await previewInvite(db, token, now);
   const name = input.name ?? "";
 
@@ -198,7 +204,17 @@ export async function acceptInvite(
   const passwordHash = await hashPassword(input.password);
 
   try {
-    return await db.transaction(async (tx) => {
+    const userId = await db.transaction(async (tx) => {
+      // Deactivating and issuing a link lock the user before the invite, so this must too.
+      const [target] = await tx
+        .select({ userId: invites.userId })
+        .from(invites)
+        .where(isUsable(token, now));
+
+      if (target?.userId) {
+        await lockUser(tx, target.userId);
+      }
+
       const [invite] = await tx
         .update(invites)
         .set({ usedAt: now })
@@ -213,6 +229,8 @@ export async function acceptInvite(
         ? replacePassword(tx, invite.userId, passwordHash, now)
         : createMember(tx, invite.email, name, passwordHash);
     });
+
+    return { userId, passwordHash };
   } catch (error) {
     if (isPgViolation(error, PG_UNIQUE_VIOLATION, "users_email_unique")) {
       throw accountExists();

@@ -1,6 +1,6 @@
 import { users } from "@jejak/db";
 import { truncateAll } from "@jejak/db/testing";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   buildApp,
@@ -8,10 +8,12 @@ import {
   insertEntry,
   readEntries,
   readError,
+  readIssuePaths,
   SETUP_CODE,
   sessionCookie,
   signedOut,
   testDatabase,
+  waitForBlockedQueries,
 } from "./helpers";
 
 const { db, pool } = testDatabase();
@@ -25,14 +27,6 @@ const account = {
 };
 
 const setUp = (body: unknown = account) => call(app, "POST", "/setup", body, signedOut);
-
-async function countBlockedQueries(): Promise<number> {
-  const { rowCount } = await pool.query(
-    "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
-  );
-
-  return rowCount ?? 0;
-}
 
 afterAll(() => pool.end());
 beforeEach(() => truncateAll(pool));
@@ -91,6 +85,13 @@ describe("POST /api/setup on an empty database", () => {
     expect(await db.$count(users)).toBe(0);
   });
 
+  it("refuses a name with a NUL character, which Postgres can't store", async () => {
+    const res = await setUp({ ...account, name: "A\u0000da" });
+
+    expect(res.status).toBe(400);
+    expect(readIssuePaths((await readError(res)).details)).toEqual([["name"]]);
+  });
+
   it("refuses a second setup", async () => {
     await setUp();
 
@@ -142,7 +143,7 @@ describe("POST /api/setup on a database with hours", () => {
     await db.transaction(async (tx) => {
       await tx.select().from(users).for("update");
       overlapping = Promise.all([setUp(), setUp({ ...account, email: "other@jejak.test" })]);
-      await vi.waitFor(async () => expect(await countBlockedQueries()).toBe(2), { timeout: 4_000 });
+      await waitForBlockedQueries(pool, 2);
     });
 
     expect((await overlapping).map((res) => res.status).sort()).toEqual([201, 409]);

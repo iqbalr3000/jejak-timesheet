@@ -3,8 +3,8 @@
 A personal timesheet for a freelancer working a fixed number of hours a day for a client.
 Start and stop a timer per task with a ticket and a note, see tracked hours against a daily
 target on a month calendar, and export a timesheet (CSV, or PDF via print) for a date
-range. It runs locally with Docker, with one default user and no login. Every row is
-scoped by `user_id`, so it can grow into a SaaS later.
+range. It runs with Docker, locally or on a public address. People sign in with their own account;
+an owner invites members, and every row is scoped by `user_id`.
 
 Direction agreed on 2026-12-31: an open source, self-hosted task manager and timesheet for a
 team, one install per team (milestones 6–8 in the roadmap).
@@ -27,7 +27,7 @@ team, one install per team (milestones 6–8 in the roadmap).
   - `spec-days-off.md`: days off, report without hours per ticket, production rollout
   - `spec-task-manager.md`: draft, the newest direction: tasks at the center, subtasks, limits per
     client, new layout and theme, wider Claude input
-  - `spec-auth.md`: login, team, roles, public address, API tokens (not built yet)
+  - `spec-auth.md`: login, team, roles, public address, API tokens
   - `spec-projects.md`: projects on entries, report per project, daily target (not built yet)
   - `spec-tasks.md`: tasks, board, custom statuses, timer from a task (not built yet)
 - Status and log: `docs/plans/roadmap.md`

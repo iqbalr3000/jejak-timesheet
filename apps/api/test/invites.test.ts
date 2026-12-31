@@ -144,6 +144,16 @@ describe("inviting someone", () => {
     expect(await listPending()).toHaveLength(1);
   });
 
+  it("leaves one usable link when the same email is invited several times at once", async () => {
+    const responses = await Promise.all(Array.from({ length: 5 }, () => invite()));
+    const tokens = await Promise.all(responses.map(tokenFrom));
+
+    const previews = await Promise.all(tokens.map(preview));
+
+    expect(previews.filter((res) => res.status === 200)).toHaveLength(1);
+    expect(await listPending()).toHaveLength(1);
+  });
+
   it("refuses a made-up link", async () => {
     await expectInvalid(await preview("made-up"));
   });
@@ -237,5 +247,13 @@ describe("owner reset link from the command line", () => {
     expect((await accept(token, { password: PASSWORD })).status).toBe(200);
 
     expect((await login("owner@jejak.test")).status).toBe(200);
+  });
+
+  it("explains that there is no account yet before setup", async () => {
+    await db.update(users).set({ email: null, passwordHash: null }).where(eq(users.id, ownerId));
+
+    await expect(
+      createOwnerResetLink({ db, now: () => now, publicUrl: LOCAL_URL }),
+    ).rejects.toThrow("There is no owner account yet");
   });
 });

@@ -4,20 +4,27 @@ export const PG_CHECK_VIOLATION = "23514";
 
 type PgLikeError = { code?: unknown; constraint?: unknown; cause?: unknown };
 
-function findPgError(error: unknown): PgLikeError | null {
+export function findInCauses<T>(error: unknown, matches: (value: unknown) => value is T): T | null {
   let current: unknown = error;
 
   while (current && typeof current === "object") {
-    const candidate = current as PgLikeError;
-
-    if (typeof candidate.code === "string" && /^[0-9A-Z]{5}$/.test(candidate.code)) {
-      return candidate;
+    if (matches(current)) {
+      return current;
     }
 
-    current = candidate.cause;
+    current = "cause" in current ? current.cause : null;
   }
 
   return null;
+}
+
+function isPgError(value: unknown): value is PgLikeError {
+  const { code } = value as PgLikeError;
+  return typeof code === "string" && /^[0-9A-Z]{5}$/.test(code);
+}
+
+export function findPgError(error: unknown): PgLikeError | null {
+  return findInCauses(error, isPgError);
 }
 
 export function isPgViolation(error: unknown, code: string, constraint: string): boolean {

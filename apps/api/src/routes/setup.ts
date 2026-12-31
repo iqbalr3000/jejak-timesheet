@@ -15,7 +15,7 @@ export function setupRoutes(deps: RouteDeps, setupCode: string) {
   return new Hono<AppEnv>()
     .get("/", async (c) => c.json({ completed: await isSetupCompleted(db) }))
     .post("/", zValidate("json", setupRequestSchema), async (c) => {
-      const { code, ...account } = c.req.valid("json");
+      const { code, ...input } = c.req.valid("json");
 
       await assertSetupOpen(db);
 
@@ -23,9 +23,9 @@ export function setupRoutes(deps: RouteDeps, setupCode: string) {
         throw new AppError("invalid_setup_code", 403, "The setup code is not correct");
       }
 
-      const userId = await completeSetup(db, account, now());
-      await startSession(c, deps, userId);
+      const account = await completeSetup(db, input, now());
+      await startSession(c, deps, account);
 
-      return c.json(await getSettings(db, userId), 201);
+      return c.json(await getSettings(db, account.userId), 201);
     });
 }

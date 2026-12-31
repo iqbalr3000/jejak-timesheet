@@ -93,6 +93,17 @@ describe("deactivating someone", () => {
     expect(await endOf(owners.id)).toBeNull();
   });
 
+  it("works when their timer starts in the future, and drops that timer", async () => {
+    const startedAt = "2099-01-01T00:00:00Z";
+    const theirs = await insertEntry(db, { userId: memberId, startedAt, endedAt: null });
+
+    const res = await setActive(memberId, false);
+
+    expect(res.status).toBe(200);
+    expect(await endOf(theirs.id)).toBeUndefined();
+    expect((await call(app, "GET", "/me", undefined, asMember)).status).toBe(401);
+  });
+
   it("is refused for your own account", async () => {
     const res = await setActive(ownerId, false);
 

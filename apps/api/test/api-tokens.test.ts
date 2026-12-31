@@ -1,5 +1,5 @@
 import { apiTokens, users } from "@jejak/db";
-import { apiTokenSchema, createdApiTokenSchema } from "@jejak/shared/auth";
+import { apiTokenSchema, createdApiTokenSchema, inviteLinkSchema } from "@jejak/shared/auth";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -83,6 +83,31 @@ describe("an API token", () => {
     await db.update(users).set({ isActive: false }).where(eq(users.id, memberId));
 
     expect((await call(app, "GET", "/me", undefined, bearer(token))).status).toBe(401);
+  });
+
+  it("works again when its owner is reactivated", async () => {
+    const { token } = await create(asMember);
+    await call(app, "PATCH", `/team/people/${memberId}`, { isActive: false });
+    expect((await call(app, "GET", "/me", undefined, bearer(token))).status).toBe(401);
+
+    await call(app, "PATCH", `/team/people/${memberId}`, { isActive: true });
+
+    expect((await call(app, "GET", "/me", undefined, bearer(token))).status).toBe(200);
+  });
+
+  it("keeps working after its owner resets their password", async () => {
+    const { token } = await create(asMember);
+    const link = await call(app, "POST", `/team/people/${memberId}/reset-link`);
+    const inviteToken = inviteLinkSchema
+      .parse(await link.json())
+      .url.split("/")
+      .at(-1);
+    const body = { password: "a-long-enough-password" };
+
+    const reset = await call(app, "POST", `/invites/${inviteToken}/accept`, body, signedOut);
+
+    expect(reset.status).toBe(200);
+    expect((await call(app, "GET", "/me", undefined, bearer(token))).status).toBe(200);
   });
 
   it("is refused when made up, even next to a valid session", async () => {

@@ -9,6 +9,7 @@ import {
   readEntries,
   readEntry,
   readError,
+  readIssuePaths,
   resetWithDefaultUser,
   testDatabase,
 } from "./helpers";
@@ -131,6 +132,38 @@ describe("PATCH /api/entries/:id", () => {
     });
 
     expect(res.status).toBe(400);
+  });
+
+  it("rejects moving a running timer's start into the future", async () => {
+    const running = await insertEntry(db, {
+      userId,
+      startedAt: "2026-12-16T05:00:00Z",
+      endedAt: null,
+    });
+
+    const res = await call(app, "PATCH", `/entries/${running.id}`, {
+      startedAt: "2026-12-16T06:00:01Z",
+    });
+
+    expect(res.status).toBe(400);
+    expect(readIssuePaths((await readError(res)).details)).toEqual([["startedAt"]]);
+  });
+
+  it("moves a running timer's start to an earlier time", async () => {
+    const running = await insertEntry(db, {
+      userId,
+      startedAt: "2026-12-16T05:00:00Z",
+      endedAt: null,
+    });
+
+    const res = await call(app, "PATCH", `/entries/${running.id}`, {
+      startedAt: "2026-12-16T04:30:00Z",
+    });
+
+    expect(await readEntry(res)).toMatchObject({
+      startedAt: "2026-12-16T04:30:00.000Z",
+      endedAt: null,
+    });
   });
 
   it("clears the ticket when sent empty", async () => {

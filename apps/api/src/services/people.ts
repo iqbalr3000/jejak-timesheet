@@ -3,7 +3,7 @@ import type { Person, Role } from "@jejak/shared/auth";
 import { AppError } from "@jejak/shared/errors";
 import { and, asc, eq, isNull } from "drizzle-orm";
 
-import { stopRunningEntry } from "./entries";
+import { deleteUnstartedTimer, stopRunningEntry } from "./entries";
 
 const publicColumns = { id: users.id, name: users.name, isActive: users.isActive };
 const ownerColumns = { ...publicColumns, email: users.email, role: users.role };
@@ -49,6 +49,7 @@ export async function setPersonActive(
     if (!isActive) {
       await tx.delete(sessions).where(eq(sessions.userId, personId));
       await tx.delete(invites).where(and(eq(invites.userId, personId), isNull(invites.usedAt)));
+      await deleteUnstartedTimer(tx, personId, now);
       await stopRunningEntry(tx, personId, now);
     }
 

@@ -28,11 +28,11 @@ export function authRoutes(deps: RouteDeps) {
         throw new AppError("rate_limited", 429, "Too many attempts. Try again in 15 minutes.");
       }
 
-      const userId = await verifyLogin(db, email, password);
+      const account = await verifyLogin(db, email, password);
+      await startSession(c, deps, account);
       loginLimiter.reset(limitKey);
-      await startSession(c, deps, userId);
 
-      return c.json(await getSettings(db, userId));
+      return c.json(await getSettings(db, account.userId));
     })
     .post("/logout", currentUser(deps), browserSessionOnly, async (c) => {
       await endSession(c, deps);

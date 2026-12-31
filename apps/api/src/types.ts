@@ -6,6 +6,8 @@ import type { Logger } from "./logger";
 
 export type SignedInUser = { userId: string; role: Role };
 
+export type VerifiedAccount = { userId: string; passwordHash: string };
+
 export type AppEnv = {
   Variables: RequestIdVariables & SignedInUser & { usesApiToken: boolean };
 };

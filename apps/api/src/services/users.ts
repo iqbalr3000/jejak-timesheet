@@ -1,8 +1,18 @@
-import { type Database, type UserRow, users } from "@jejak/db";
+import { type Database, type Transaction, type UserRow, users } from "@jejak/db";
 import type { Role } from "@jejak/shared/auth";
 import { AppError } from "@jejak/shared/errors";
 import type { Settings, SettingsPatch, Theme } from "@jejak/shared/settings";
 import { eq } from "drizzle-orm";
+
+export async function lockUser(tx: Transaction, userId: string) {
+  const [user] = await tx
+    .select({ email: users.email, passwordHash: users.passwordHash, isActive: users.isActive })
+    .from(users)
+    .where(eq(users.id, userId))
+    .for("update");
+
+  return user;
+}
 
 function toSettings(row: UserRow | undefined): Settings {
   if (!row?.email) {

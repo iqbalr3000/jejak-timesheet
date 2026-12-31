@@ -1,4 +1,4 @@
-import { type Database, type EntryRow, entries, type Transaction, users } from "@jejak/db";
+import { type Database, type EntryRow, entries, type Transaction } from "@jejak/db";
 import type {
   CreateEntryInput,
   DateRange,
@@ -17,6 +17,7 @@ import {
   PG_EXCLUSION_VIOLATION,
   PG_UNIQUE_VIOLATION,
 } from "../lib/pg-error";
+import { lockUser } from "./users";
 
 const MAX_TITLE_SUGGESTIONS = 20;
 
@@ -154,10 +155,12 @@ async function findOwnedEntry(db: Database, userId: string, id: string): Promise
   return row;
 }
 
-function assertNotInFuture(endedAt: Date, now: Date): void {
-  if (endedAt > now) {
-    throw new AppError("validation_failed", 400, "A running timer can't stop in the future", [
-      { path: ["endedAt"], message: "must not be in the future" },
+function assertNotInFuture(field: "startedAt" | "endedAt", value: Date, now: Date): void {
+  if (value > now) {
+    const verb = field === "startedAt" ? "start" : "stop";
+
+    throw new AppError("validation_failed", 400, `A running timer can't ${verb} in the future`, [
+      { path: [field], message: "must not be in the future" },
     ]);
   }
 }
@@ -173,8 +176,12 @@ export async function patchEntry(
   const startedAt = patch.startedAt ?? existing.startedAt;
   const endedAt = patch.endedAt ?? existing.endedAt;
 
+  if (existing.endedAt === null && patch.startedAt) {
+    assertNotInFuture("startedAt", patch.startedAt, now);
+  }
+
   if (existing.endedAt === null && patch.endedAt) {
-    assertNotInFuture(patch.endedAt, now);
+    assertNotInFuture("endedAt", patch.endedAt, now);
   }
 
   const [row] = await writeOrExplainOverlap(db, userId, { startedAt, endedAt, excludeId: id }, () =>
@@ -231,6 +238,16 @@ export async function stopRunningEntry(
   return stopped;
 }
 
+export async function deleteUnstartedTimer(
+  tx: Transaction,
+  userId: string,
+  now: Date,
+): Promise<void> {
+  await tx
+    .delete(entries)
+    .where(and(eq(entries.userId, userId), isNull(entries.endedAt), gte(entries.startedAt, now)));
+}
+
 export async function startTimer(
   db: Database,
   userId: string,
@@ -239,7 +256,11 @@ export async function startTimer(
 ): Promise<{ stopped: Entry | null; started: Entry }> {
   const startNew = () =>
     db.transaction(async (tx) => {
-      await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+      const user = await lockUser(tx, userId);
+
+      if (!user?.isActive) {
+        throw new AppError("unauthorized", 401, "Sign in to continue");
+      }
 
       const stopped = await stopRunningEntry(tx, userId, now);
 
@@ -285,7 +306,7 @@ export async function stopTimer(
   }
 
   const end = endedAt ?? now;
-  assertNotInFuture(end, now);
+  assertNotInFuture("endedAt", end, now);
 
   if (end <= running.startedAt) {
     throw new AppError("validation_failed", 400, "The end must be after the start", [

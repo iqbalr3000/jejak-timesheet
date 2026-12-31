@@ -4,8 +4,8 @@
 
 # Jejak Timesheet
 
-A personal timesheet for freelancers. Track time per task, check it against a daily target,
-and send your client a clean report.
+A self-hosted timesheet for freelancers and small teams. Track time per task, check it against a
+daily target, and send your client a clean report.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
@@ -18,7 +18,8 @@ and send your client a clean report.
 </div>
 
 *Jejak* is Indonesian for "trace" or "footprint". The app runs on your own machine with
-Docker. It has no login and only answers requests from that machine.
+Docker. Everyone signs in with their own account, and until you set a public address it only
+answers requests from that machine.
 
 ## Features
 
@@ -32,8 +33,9 @@ Docker. It has no login and only answers requests from that machine.
 - **Days off:** mark a holiday or leave with a reason. The day loses its target and the
   report explains the gap.
 - **Report:** pick a date range, then download it as CSV or save it as PDF.
+- **Team:** invite people with a link. Members see only their own hours.
 - **Claude Code skill:** log time, mark days off, or draft entries from git commits by asking
-  Claude.
+  Claude. It signs in with an API token from Settings.
 - **Light and dark themes**, following the system by default.
 
 | Calendar | Report |
@@ -50,10 +52,34 @@ You need Docker.
 git clone https://github.com/iqbalr3000/jejak-timesheet.git
 cd jejak-timesheet
 docker compose up -d --build
+docker compose logs app     # shows the setup code
 ```
 
-Open http://localhost:3100, then set your name, client, daily target, work days, and timezone
-in **Settings**.
+Open http://localhost:3100 and create the first account with the setup code. It becomes the
+owner. Then set your client, daily target, work days, and timezone in **Settings**.
+
+If you lose the owner's password, print a reset link:
+
+```sh
+docker compose exec app node apps/api/dist/owner-reset-link.js
+```
+
+## Open it to a team
+
+Jejak needs a domain with HTTPS. Run a reverse proxy, such as Caddy, on the same machine and let
+it forward to `127.0.0.1:3100`. It must pass on the original `Host` and add the caller's address
+to `X-Forwarded-For`. Then set the address in `.env` next to `docker-compose.yml` and restart the
+app:
+
+```sh
+PUBLIC_URL=https://jejak.example.com
+```
+
+```sh
+docker compose up -d --no-deps app
+```
+
+Invite people from the **Team** page. Jejak doesn't send email, so you send the link yourself.
 
 ## Update
 
@@ -67,6 +93,9 @@ docker compose build app
 docker compose up -d --no-deps app
 ```
 
+Coming from a version without login: the first account you create takes over the hours that are
+already there.
+
 > [!WARNING]
 > `docker compose down -v` deletes the volume and every entry in it.
 
@@ -77,8 +106,14 @@ pnpm backup                              # writes backups/jejak-<date>.dump
 pnpm restore backups/jejak-<date>.dump   # replaces all data, asks first
 ```
 
-`backups/` is not in git, so copy the files somewhere outside this machine. Restore a backup
-with the app version that made it.
+`backups/` is not in git, so copy the files somewhere outside this machine.
+
+Restoring stops the app for a moment and replaces everything, accounts included. It shows how many
+entries you have now and how many the backup holds before it asks. The replaced data is kept until
+you remove it with the command shown at the end. If the backup can't be read, nothing changes.
+
+A backup from an older version works too: the app migrates it when it starts. A backup from a newer
+version needs that newer version.
 
 ## How it works
 
@@ -102,13 +137,13 @@ One container serves both the web app and the API.
 
 ## Develop
 
-You need Node 24, pnpm, and Docker.
+You need Node 24.7 or newer, pnpm, and Docker.
 
 ```sh
 pnpm install
 cp .env.example .env
 pnpm db:dev:up      # Postgres on 5433
-pnpm dev            # API on 3100, web on 5173 (proxies /api)
+pnpm dev            # API on 3100, web on 5173 (proxies /api); prints the setup code
 ```
 
 The development API also uses port 3100. Stop the Docker app first with

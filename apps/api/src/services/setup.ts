@@ -4,6 +4,7 @@ import { AppError } from "@jejak/shared/errors";
 import { asc, eq, isNotNull, sql } from "drizzle-orm";
 
 import { hashPassword } from "../lib/credentials";
+import type { VerifiedAccount } from "../types";
 
 // Arbitrary constant, distinct from the migration lock, so two setups can't both succeed.
 const SETUP_LOCK_KEY = 7_302_118_466n;
@@ -30,7 +31,7 @@ export async function completeSetup(
   db: Database,
   input: Omit<SetupRequest, "code">,
   now: Date,
-): Promise<string> {
+): Promise<VerifiedAccount> {
   const passwordHash = await hashPassword(input.password);
 
   return db.transaction(async (tx) => {
@@ -55,7 +56,7 @@ export async function completeSetup(
 
     if (oldest) {
       await tx.update(users).set(owner).where(eq(users.id, oldest.id));
-      return oldest.id;
+      return { userId: oldest.id, passwordHash };
     }
 
     const [created] = await tx.insert(users).values(owner).returning({ id: users.id });
@@ -64,6 +65,6 @@ export async function completeSetup(
       throw new Error("owner was not created");
     }
 
-    return created.id;
+    return { userId: created.id, passwordHash };
   });
 }

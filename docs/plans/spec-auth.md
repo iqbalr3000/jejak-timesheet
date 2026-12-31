@@ -1,5 +1,5 @@
 ---
-status: building
+status: built
 updated: 2026-12-31
 related: [overview.md, roadmap.md, spec-foundation.md, spec-projects.md, spec-tasks.md, spec-task-manager.md]
 ---
@@ -168,7 +168,9 @@ the migration and setup on a restored copy, compare, tag the old image, then
 `docker compose up -d --no-deps app` and compare again. Never `down -v`. Then the user creates
 the first account and a token for `log-time`; the skill doesn't work in between.
 
-Rollback: start the old image. It ignores the new columns and tables.
+Rollback: start the old image. It ignores the new columns and tables. `pnpm restore` also takes a
+backup from before the update: it restores into a new database, swaps it in only when that
+worked, and the app migrates it on start. The replaced data is kept until the user removes it.
 
 ## Acceptance
 
@@ -190,7 +192,8 @@ Rollback: start the old image. It ignores the new columns and tables.
    prints a new one until setup is complete.
 2. An owner who forgot their password runs a command in the container that prints a reset link.
 3. Deactivating someone stops their running timer. Their reset links stop working, and an inactive
-   account can't use one.
+   account can't use one. A running timer can't be moved to start in the future; if one exists
+   anyway, deactivating deletes it, since no time has passed on it.
 4. A new invite to the same email cancels the earlier unused one.
 5. A reset link for an inactive account is refused with `409`; reactivate the person first.
 6. API tokens work again when their owner is reactivated. Sessions don't.

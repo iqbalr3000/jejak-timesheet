@@ -1,9 +1,10 @@
+import type { Settings } from "@jejak/shared/settings";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { checkAccess, safeRedirectPath } from "./access";
+import { checkAccess, leaveApp, safeRedirectPath, switchAccount } from "./access";
 
-const settings = {
+const settings: Settings = {
   id: "u1",
   email: "ada@jejak.test",
   role: "owner",
@@ -52,6 +53,37 @@ describe("checkAccess", () => {
     fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
     expect(await checkAccess(new QueryClient())).toBe("unknown");
+  });
+});
+
+describe("cached data of the previous account", () => {
+  const signedInClient = () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["settings"], { ...settings, id: "previous" });
+    queryClient.setQueryData(["entries"], ["previous person's hours"]);
+
+    return queryClient;
+  };
+
+  it("is gone when someone else signs in", () => {
+    const queryClient = signedInClient();
+
+    switchAccount(queryClient, settings);
+
+    expect(queryClient.getQueryData(["entries"])).toBeUndefined();
+    expect(queryClient.getQueryData(["settings"])).toEqual(settings);
+  });
+
+  it("is gone after leaving, and no longer counts as signed in on the way to login", async () => {
+    const queryClient = signedInClient();
+    let settingsDuringNavigation: unknown = "not navigated";
+
+    await leaveApp(queryClient, async () => {
+      settingsDuringNavigation = queryClient.getQueryData(["settings"]);
+    });
+
+    expect(settingsDuringNavigation).toBeUndefined();
+    expect(queryClient.getQueryData(["entries"])).toBeUndefined();
   });
 });
 

@@ -9,10 +9,27 @@ Jejak runs locally at `http://localhost:3100/api`. `docs/API.md` has every endpo
 error shape and the rules (no overlaps, one running timer, ticket format). Read it before
 the first call in a session.
 
+## Signing in
+
+Every call except the health check needs the user's token, kept in `~/.config/jejak/token`:
+
+```sh
+curl -s -H "Authorization: Bearer $(cat ~/.config/jejak/token)" http://localhost:3100/api/me
+```
+
+Read the file only inside the command, as above. Never print the token, open the file or write
+the value anywhere else.
+
+No file, or a `401` → stop and ask the user to do this, then try again:
+
+1. Open http://localhost:3100/settings, choose **Create token** and copy it.
+2. Run `mkdir -p ~/.config/jejak && (umask 077; pbpaste > ~/.config/jejak/token)`.
+
 ## Steps
 
 1. **Check the app.** `curl -s http://localhost:3100/api/health`. Not `{"ok":true}` → tell
-   the user to run `docker compose up -d` in the Jejak folder, and stop.
+   the user to run `docker compose up -d` in the Jejak folder, and stop. Then check that the
+   token works with `GET /api/me`.
 2. **Read first.** `GET /api/me` for the timezone, then `GET /api/entries?from=D&to=D` for
    each day involved, and `GET /api/timer`. Work out free gaps from what exists.
 3. **Propose.** Show the change as a table before writing anything:
@@ -46,6 +63,10 @@ the first call in a session.
 
 ## Errors
 
+- `401 unauthorized` → the token is missing, deleted, or its account is inactive. See
+  *Signing in*.
+- `409 setup_required` → no account exists yet. The user opens http://localhost:3100 and creates
+  it with the code from `docker compose logs app`.
 - `409 overlap` → name the conflicting entry (title and local times) from
   `error.details.conflict` and ask how to adjust. Never edit or delete the other entry
   unless the user says so.
@@ -57,3 +78,4 @@ the first call in a session.
 - Write, edit, delete, start or stop without approval of the exact change.
 - Touch an entry the user didn't name.
 - Read repos the user didn't name.
+- Show the token, or ask the user to paste it into the chat.

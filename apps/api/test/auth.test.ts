@@ -56,6 +56,10 @@ describe("without a session", () => {
     ["GET", "/days-off?from=2026-12-01&to=2026-12-31"],
     ["GET", "/titles"],
     ["GET", "/reports/entries.csv?from=2026-12-01&to=2026-12-31"],
+    ["GET", "/people"],
+    ["GET", "/tokens"],
+    ["GET", "/team/invites"],
+    ["POST", "/team/invites"],
     ["POST", "/auth/logout"],
   ])("answers %s %s with 401", async (method, path) => {
     const res = await call(app, method, path, undefined, signedOut);
