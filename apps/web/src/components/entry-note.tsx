@@ -1,0 +1,67 @@
+import { useState } from "react";
+
+import { isLongNote, noteLinks, noteParts, textWithoutLinkLines } from "@/lib/note-links";
+
+function NoteLink({ url, label }: { url: string; label: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={url}
+      className="font-medium text-accent hover:underline"
+    >
+      {label}
+    </a>
+  );
+}
+
+function NoteText({ note, isFolded }: { note: string; isFolded: boolean }) {
+  let position = 0;
+
+  return (
+    <p
+      className={`leading-relaxed wrap-anywhere whitespace-pre-line ${isFolded ? "line-clamp-6" : ""}`}
+    >
+      {noteParts(note).map((part) => {
+        const key = position;
+        position += part.text.length;
+
+        return part.url && !isFolded ? (
+          <NoteLink key={key} url={part.url} label={part.text} />
+        ) : (
+          <span key={key}>{part.text}</span>
+        );
+      })}
+    </p>
+  );
+}
+
+export function EntryNote({ note }: { note: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  if (!isLongNote(note)) {
+    return <NoteText note={note} isFolded={false} />;
+  }
+
+  return (
+    <>
+      <NoteText note={isOpen ? note : textWithoutLinkLines(note)} isFolded={!isOpen} />
+      {!isOpen && (
+        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+          {noteLinks(note).map((link) => (
+            <NoteLink key={link.url} url={link.url} label={link.label} />
+          ))}
+        </div>
+      )}
+      <button
+        type="button"
+        className="min-h-9 cursor-pointer font-medium text-muted hover:text-ink pointer-coarse:min-h-11"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((current) => !current)}
+      >
+        {isOpen ? "Show less" : "Show full note"}
+      </button>
+    </>
+  );
+}

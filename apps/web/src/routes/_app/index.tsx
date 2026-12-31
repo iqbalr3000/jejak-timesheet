@@ -1,12 +1,5 @@
-import type { Entry } from "@jejak/shared/entries";
 import type { Settings } from "@jejak/shared/settings";
-import {
-  addDays,
-  entryMinutes,
-  formatDuration,
-  isDateString,
-  isForgottenTimer,
-} from "@jejak/shared/time";
+import { addDays, formatDuration, isDateString, isForgottenTimer } from "@jejak/shared/time";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
@@ -17,8 +10,10 @@ import { EntryList } from "@/components/entry-list";
 import { ForgottenBanner } from "@/components/forgotten-banner";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "@/components/icons";
 import { DayProgress } from "@/components/progress";
+import { TimesheetPage } from "@/components/sheet-page";
 import { TimerCard } from "@/components/timer-card";
 import { isWorkDay, longDate, todayIn } from "@/lib/dates";
+import { totalMinutes } from "@/lib/day-total";
 import { useNow } from "@/lib/hooks";
 import { useDaysOff, useEntries, useRunningTimer, useSettings } from "@/lib/queries";
 
@@ -35,25 +30,14 @@ function DayPage() {
   const settings = useSettings().data;
 
   if (!settings) {
-    return <p className="text-muted">Loading…</p>;
+    return (
+      <TimesheetPage>
+        <p className="text-muted">Loading…</p>
+      </TimesheetPage>
+    );
   }
 
   return <DayView settings={settings} />;
-}
-
-function totalMinutes(entries: Entry[], now: Date): number {
-  return entries.reduce(
-    (sum, entry) =>
-      sum +
-      entryMinutes(
-        {
-          startedAt: new Date(entry.startedAt),
-          endedAt: entry.endedAt ? new Date(entry.endedAt) : null,
-        },
-        now,
-      ),
-    0,
-  );
 }
 
 function DayView({ settings }: { settings: Settings }) {
@@ -80,7 +64,7 @@ function DayView({ settings }: { settings: Settings }) {
     isForgottenTimer(new Date(running.startedAt), now, settings.timezone);
 
   return (
-    <>
+    <TimesheetPage>
       {showBanner && (
         <ForgottenBanner
           key={running.id}
@@ -92,9 +76,9 @@ function DayView({ settings }: { settings: Settings }) {
         />
       )}
 
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
         <div>
-          <div className="mb-1.5 flex flex-wrap items-center gap-1">
+          <div className="mb-1 -ml-2 flex flex-wrap items-center gap-0.5">
             <button
               type="button"
               className="btn btn-ghost btn-icon"
@@ -117,9 +101,9 @@ function DayView({ settings }: { settings: Settings }) {
               </button>
             )}
           </div>
-          <h1 className="text-3xl leading-tight sm:text-4xl">
+          <h2 className="text-2xl leading-tight sm:text-3xl">
             {isToday ? "Today" : longDate(date)}
-          </h1>
+          </h2>
           <p className="text-muted">
             {isToday ? `${longDate(date)} ${date.slice(0, 4)}` : date.slice(0, 4)}
           </p>
@@ -153,12 +137,12 @@ function DayView({ settings }: { settings: Settings }) {
         />
       )}
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl">
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-3">
+        <h3>
           {list.length === 0
             ? "Entries"
-            : `${list.length} ${list.length === 1 ? "entry" : "entries"}`}
-        </h2>
+            : `${list.length} ${list.length === 1 ? "entry" : "entries"}, ${formatDuration(tracked)}`}
+        </h3>
         <div className="flex flex-wrap gap-2">
           {daysOff.data && (
             <DayOffControl key={date} date={date} dayOff={dayOff} isWorkDay={isWeeklyWorkDay} />
@@ -177,7 +161,7 @@ function DayView({ settings }: { settings: Settings }) {
         </p>
       )}
       {entries.isSuccess && list.length === 0 && (
-        <div className="rounded-card border border-dashed border-line px-6 py-10 text-center text-muted">
+        <div className="px-6 py-14 text-center text-muted">
           <p className="font-semibold text-ink">
             Nothing tracked {isToday ? "yet today" : "on this day"}
           </p>
@@ -198,6 +182,6 @@ function DayView({ settings }: { settings: Settings }) {
       )}
 
       <EntryDialog mode={dialog} timeZone={settings.timezone} onClose={() => setDialog(null)} />
-    </>
+    </TimesheetPage>
   );
 }

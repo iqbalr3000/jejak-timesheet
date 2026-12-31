@@ -1,8 +1,11 @@
-import { createFileRoute, Link, Outlet, redirect, useLocation } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { createFileRoute, Outlet, redirect, useLocation } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
 
-import { LogoIcon } from "@/components/icons";
-import { RunningPill } from "@/components/running-pill";
+import { AlertBox } from "@/components/alert-box";
+import { RunningEntryProvider } from "@/components/running-entry";
+import { OpenSidebarContext, SheetPage } from "@/components/sheet-page";
+import { SidebarContent, SidebarDrawer } from "@/components/sidebar";
+import { TimerBar } from "@/components/timer-bar";
 import { checkAccess } from "@/lib/access";
 import { todayIn } from "@/lib/dates";
 import { useSettings } from "@/lib/queries";
@@ -24,22 +27,15 @@ export const Route = createFileRoute("/_app")({
   component: AppShell,
 });
 
-const navItems = [
-  { to: "/", label: "Today" },
-  { to: "/calendar", label: "Calendar" },
-  { to: "/report", label: "Report" },
-  { to: "/team", label: "Team" },
-  { to: "/settings", label: "Settings" },
-] as const;
-
 function AppShell() {
   const settings = useSettings();
   const theme = settings.data?.theme;
-  const isOwner = settings.data?.role === "owner";
-  const visibleItems = navItems.filter((item) => item.to !== "/team" || isOwner);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const openDrawer = useCallback(() => setIsDrawerOpen(true), []);
+  const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
   const { pathname, search } = useLocation();
   const viewedDate = "date" in search ? search.date : undefined;
-  const isOnToday =
+  const hasTimerCard =
     pathname === "/" &&
     (!viewedDate || (settings.data && viewedDate === todayIn(settings.data.timezone)));
 
@@ -50,40 +46,28 @@ function AppShell() {
   }, [theme]);
 
   return (
-    <>
-      <header className="border-b print:hidden border-line bg-bg sm:sticky sm:top-0 sm:z-10">
-        <div className="mx-auto flex min-h-16 max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-2 sm:px-8">
-          <Link
-            to="/"
-            className="flex items-center gap-2 font-display text-xl font-semibold text-ink"
-          >
-            <LogoIcon />
-            jejak
-          </Link>
-          <nav aria-label="Main" className="flex flex-wrap gap-1">
-            {visibleItems.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                activeOptions={{ exact: true, includeSearch: false }}
-                className="flex min-h-11 items-center rounded-lg px-3 font-medium text-muted aria-[current=page]:bg-surface aria-[current=page]:text-ink sm:px-3.5"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-          {!isOnToday && <RunningPill />}
+    <OpenSidebarContext value={openDrawer}>
+      <div className="grid h-dvh grid-cols-[minmax(0,1fr)] desk:grid-cols-[232px_minmax(0,1fr)] print:block print:h-auto">
+        <div className="hidden min-h-0 flex-col overflow-y-auto py-3 pr-2 pl-3 desk:flex print:hidden">
+          <SidebarContent settings={settings.data} />
         </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-5 pt-8 pb-20 sm:px-8 sm:pt-10 print:max-w-none print:p-0">
-        {settings.isError ? (
-          <p role="alert" className="rounded-lg bg-danger-soft p-4 text-danger">
-            Can't reach Jejak's server. Check that it runs (`docker compose up -d`), then reload.
-          </p>
-        ) : (
-          <Outlet />
-        )}
-      </main>
-    </>
+        <main className="flex min-h-0 flex-col overflow-hidden bg-bg desk:my-2 desk:mr-2 desk:ml-1 desk:rounded-xl desk:border desk:border-line print:m-0 print:block print:overflow-visible print:border-0">
+          {settings.isError ? (
+            <SheetPage title="Jejak">
+              <AlertBox>
+                Can't reach Jejak's server. Check that it runs (`docker compose up -d`), then
+                reload.
+              </AlertBox>
+            </SheetPage>
+          ) : (
+            <RunningEntryProvider>
+              <Outlet />
+              {!hasTimerCard && <TimerBar />}
+            </RunningEntryProvider>
+          )}
+        </main>
+      </div>
+      <SidebarDrawer settings={settings.data} isOpen={isDrawerOpen} onClose={closeDrawer} />
+    </OpenSidebarContext>
   );
 }

@@ -1,9 +1,11 @@
 import type { Entry } from "@jejak/shared/entries";
-import { entryMinutes, formatDuration } from "@jejak/shared/time";
+import { formatDuration } from "@jejak/shared/time";
 
+import { trackedMinutes } from "@/lib/day-total";
 import { timeRange } from "@/lib/format";
 import { useCreateEntry, useDeleteEntry, useStartTimer } from "@/lib/queries";
 
+import { EntryNote } from "./entry-note";
 import { EditIcon, PlayIcon, TrashIcon } from "./icons";
 import { useToast } from "./toast";
 
@@ -62,26 +64,18 @@ export function EntryList({ entries, now, timeZone, onEdit }: Props) {
         return (
           <li
             key={entry.id}
-            className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-5 gap-y-1 border-b border-line py-4 sm:grid-cols-[120px_minmax(0,1fr)_auto] ${isRunning ? "-mx-3 rounded-lg bg-accent-soft px-3" : ""}`}
+            className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-0.5 border-b border-line px-1.5 py-2.5 sm:grid-cols-[104px_minmax(0,1fr)_auto] ${isRunning ? "rounded-lg bg-accent-soft" : ""}`}
           >
-            <span className="col-span-2 font-medium tabular-nums sm:col-span-1">
+            <span className="col-span-2 text-muted tabular-nums sm:col-span-1 sm:pt-1.5">
               {timeRange(entry.startedAt, entry.endedAt, timeZone)}
             </span>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1.5">
               {entry.ticket && <span className="chip">{entry.ticket}</span>}
-              <span className="font-semibold break-words">{entry.title}</span>
+              <span className="font-medium wrap-anywhere">{entry.title}</span>
             </div>
-            <div className="flex items-center gap-0.5">
-              <span className="mr-1.5 font-semibold tabular-nums">
-                {formatDuration(
-                  entryMinutes(
-                    {
-                      startedAt: new Date(entry.startedAt),
-                      endedAt: entry.endedAt ? new Date(entry.endedAt) : null,
-                    },
-                    now,
-                  ),
-                )}
+            <div className="flex min-h-9 items-center">
+              <span className="mr-2 font-semibold tabular-nums">
+                {formatDuration(trackedMinutes(entry, now))}
               </span>
               {!isRunning && (
                 <>
@@ -115,9 +109,9 @@ export function EntryList({ entries, now, timeZone, onEdit }: Props) {
               )}
             </div>
             {entry.note && (
-              <p className="col-span-2 whitespace-pre-line text-[15px] text-muted sm:col-start-2 sm:col-end-4">
-                {entry.note}
-              </p>
+              <div className="col-span-2 max-w-[80ch] pt-1 sm:col-start-2 sm:col-end-4">
+                <EntryNote note={entry.note} />
+              </div>
             )}
           </li>
         );

@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { ProgressBar } from "@/components/progress";
+import { TimesheetPage } from "@/components/sheet-page";
 import {
   addMonths,
   isWorkDay,
@@ -36,7 +37,11 @@ function CalendarPage() {
   const settings = useSettings().data;
 
   if (!settings) {
-    return <p className="text-muted">Loading…</p>;
+    return (
+      <TimesheetPage>
+        <p className="text-muted">Loading…</p>
+      </TimesheetPage>
+    );
   }
 
   return <CalendarView settings={settings} />;
@@ -62,9 +67,9 @@ function CalendarView({ settings }: { settings: Settings }) {
   const goToMonth = (offset: number) => navigate({ search: { month: addMonths(month, offset) } });
 
   return (
-    <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-1">
+    <TimesheetPage>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="-ml-2 flex items-center gap-1">
           <button
             type="button"
             className="btn btn-ghost btn-icon"
@@ -73,7 +78,7 @@ function CalendarView({ settings }: { settings: Settings }) {
           >
             <ChevronLeftIcon />
           </button>
-          <h1 className="text-3xl sm:min-w-60 sm:text-4xl">{monthTitle(month)}</h1>
+          <h2 className="text-2xl sm:min-w-60 sm:text-center sm:text-3xl">{monthTitle(month)}</h2>
           <button
             type="button"
             className="btn btn-ghost btn-icon"
@@ -88,17 +93,14 @@ function CalendarView({ settings }: { settings: Settings }) {
         </Link>
       </div>
 
-      <div className="mb-8 grid grid-cols-3 gap-3">
+      <div className="mb-4 grid grid-cols-3 gap-2.5">
         {[
           [formatDuration(trackedTotal), "tracked"],
           [String(daysWorked), "days worked"],
           [daysOff.data ? String(daysAtTarget) : "–", "days at target"],
         ].map(([value, label]) => (
-          <div
-            key={label}
-            className="rounded-card bg-surface p-2.5 text-[13px] sm:p-4 sm:text-base"
-          >
-            <b className="block font-display text-xl font-semibold tabular-nums sm:text-3xl">
+          <div key={label} className="rounded-card bg-surface p-2.5 text-muted sm:px-3.5 sm:py-3">
+            <b className="block text-lg font-semibold tracking-tight text-ink tabular-nums sm:text-2xl">
               {value}
             </b>
             {label}
@@ -138,7 +140,7 @@ function CalendarView({ settings }: { settings: Settings }) {
           />
         ))}
       </div>
-    </>
+    </TimesheetPage>
   );
 }
 
@@ -174,7 +176,7 @@ function DayCell({
       search={{ date: day }}
       aria-label={`${dayNumber} ${monthTitle(day.slice(0, 7))}: ${tracked} tracked${spokenDayOff}`}
       style={startColumn ? { gridColumnStart: startColumn } : undefined}
-      className={`flex min-h-18 flex-col gap-1 rounded-lg border p-1.5 text-left hover:border-muted sm:min-h-24 sm:p-2 ${isWorkDay ? "bg-bg" : "bg-surface"} ${isToday ? "border-2 border-accent" : "border-line"}`}
+      className={`flex min-h-18 flex-col gap-1 rounded-lg border p-1.5 text-left hover:border-field-line sm:min-h-26 sm:px-2 ${isWorkDay ? "bg-bg" : "bg-surface"} ${isToday ? "border-accent ring-1 ring-accent" : "border-line"}`}
     >
       <span className="font-semibold">{dayNumber}</span>
       {minutes > 0 && (
@@ -206,11 +208,19 @@ function CellStatus({
   target: number;
   isToday: boolean;
 }) {
-  if (minutes >= target) {
+  if (minutes > target) {
     return (
-      <span className="hidden items-center gap-1 text-[13px] text-accent sm:flex">
+      <span className="hidden text-[13px] font-medium text-warn sm:block">
+        +{formatDuration(minutes - target)} over
+      </span>
+    );
+  }
+
+  if (minutes === target) {
+    return (
+      <span className="hidden items-center gap-1 text-[13px] text-done sm:flex">
         <CheckIcon />
-        {minutes > target ? `+${formatDuration(minutes - target)}` : "Met"}
+        Met
       </span>
     );
   }

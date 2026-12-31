@@ -82,7 +82,7 @@ export function EntryDialog({ mode, timeZone, onClose }: Props) {
       ref={dialog}
       onClose={onClose}
       aria-labelledby="entry-dialog-title"
-      className="m-auto w-[min(540px,calc(100vw-32px))] rounded-[14px] border border-line bg-bg p-0 text-ink"
+      className="m-auto w-[min(720px,calc(100vw-32px))] rounded-xl border border-line bg-bg p-0 text-ink shadow-2xl"
     >
       {mode && <EntryForm key={formKey(mode)} mode={mode} timeZone={timeZone} onDone={onClose} />}
     </dialog>
@@ -263,7 +263,7 @@ function EntryForm({
         </label>
         <textarea
           id="entry-note"
-          className="field min-h-18 resize-y"
+          className="field field-note min-h-56!"
           value={form.note}
           onChange={(event) => set("note")(event.target.value)}
         />

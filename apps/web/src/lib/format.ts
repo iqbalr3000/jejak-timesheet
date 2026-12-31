@@ -18,6 +18,16 @@ export function startedLabel(startedAt: Date, now: Date, timeZone: string): stri
   return `${dayLabel(day)} ${time}`;
 }
 
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const letters = [words.at(0), words.length > 1 ? words.at(-1) : undefined];
+
+  return letters
+    .map((word) => [...(word ?? "")][0] ?? "")
+    .join("")
+    .toUpperCase();
+}
+
 export function formatElapsed(start: Date, now: Date): string {
   const totalSeconds = Math.max(0, Math.floor((now.getTime() - start.getTime()) / 1000));
   const hours = Math.floor(totalSeconds / 3600);

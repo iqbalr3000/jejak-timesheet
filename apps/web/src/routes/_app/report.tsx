@@ -7,6 +7,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 
+import { TimesheetPage } from "@/components/sheet-page";
 import {
   type DateRange,
   dayLabel,
@@ -41,7 +42,11 @@ function ReportPage() {
   const settings = useSettings().data;
 
   if (!settings) {
-    return <p className="text-muted">Loading…</p>;
+    return (
+      <TimesheetPage>
+        <p className="text-muted">Loading…</p>
+      </TimesheetPage>
+    );
   }
 
   return <ReportView settings={settings} />;
@@ -83,9 +88,8 @@ function ReportView({ settings }: { settings: Settings }) {
     navigate({ search: { preset: "custom", ...range, ...patch } });
 
   return (
-    <>
+    <TimesheetPage>
       <div className="print:hidden">
-        <h1 className="mb-5 text-3xl sm:text-4xl">Report</h1>
         <fieldset className="flex flex-wrap gap-1.5">
           <legend className="sr-only">Range</legend>
           {presets.map((item) => (
@@ -166,9 +170,9 @@ function ReportView({ settings }: { settings: Settings }) {
         </p>
       )}
       {entries.isSuccess && isEmpty && (
-        <div className="mt-6 rounded-card border border-dashed border-line px-6 py-10 text-center text-muted">
+        <div className="px-6 py-14 text-center text-muted">
           <p className="font-semibold text-ink">No time tracked in this range</p>
-          <p>Pick another range, or track time on the Today page.</p>
+          <p>Pick another range, or track time in the Day tab.</p>
         </div>
       )}
       {isPrintable && (
@@ -179,7 +183,7 @@ function ReportView({ settings }: { settings: Settings }) {
           printPreview={printPreview}
         />
       )}
-    </>
+    </TimesheetPage>
   );
 }
 
@@ -236,7 +240,7 @@ function ReportPaper({
               <td colSpan={4} className="border-t-2 border-ink px-2 py-2">
                 Total · {report.workedDays} {report.workedDays === 1 ? "day" : "days"}
               </td>
-              <td className="border-t-2 border-ink px-2 py-2 text-right tabular-nums">
+              <td className="border-t-2 border-ink px-2 py-2 text-right whitespace-nowrap tabular-nums">
                 {formatDuration(report.totalMinutes)}
               </td>
             </tr>

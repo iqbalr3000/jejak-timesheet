@@ -5,11 +5,13 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 
 import { AlertBox } from "@/components/alert-box";
+import { Avatar } from "@/components/avatar";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FormField } from "@/components/form-field";
 import { PlusIcon } from "@/components/icons";
 import { Modal } from "@/components/modal";
 import { SecretValue } from "@/components/secret-value";
+import { SheetPage } from "@/components/sheet-page";
 import { useToast } from "@/components/toast";
 import {
   useCreateInvite,
@@ -37,7 +39,11 @@ function TeamPage() {
   const settings = useSettings().data;
 
   if (!settings) {
-    return <p className="text-muted">Loading…</p>;
+    return (
+      <SheetPage title="Team">
+        <p className="text-muted">Loading…</p>
+      </SheetPage>
+    );
   }
 
   if (settings.role !== "owner") {
@@ -51,20 +57,21 @@ function Team({ settings }: { settings: Settings }) {
   const [isInviting, setIsInviting] = useState(false);
 
   return (
-    <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl sm:text-4xl">Team</h1>
+    <SheetPage
+      title="Team"
+      actions={
         <button type="button" className="btn btn-primary" onClick={() => setIsInviting(true)}>
           <PlusIcon />
           Invite someone
         </button>
-      </div>
+      }
+    >
       <PeopleList ownId={settings.id} />
       <PendingInvites timeZone={settings.timezone} />
       <Modal titleId={INVITE_TITLE_ID} isOpen={isInviting} onClose={() => setIsInviting(false)}>
         <InviteForm onDone={() => setIsInviting(false)} />
       </Modal>
-    </>
+    </SheetPage>
   );
 }
 
@@ -145,8 +152,9 @@ function PersonRow({
     );
 
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line py-3">
-      <div className="min-w-0 flex-[1_1_240px]">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line py-3">
+      <Avatar name={name} />
+      <div className="min-w-0 flex-[1_1_220px]">
         <p className="flex flex-wrap items-center gap-2 font-medium">
           <span className="wrap-anywhere">{name}</span>
           {isSelf && <span className="font-normal text-muted">(you)</span>}

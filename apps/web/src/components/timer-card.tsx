@@ -1,18 +1,15 @@
 import type { Entry } from "@jejak/shared/entries";
-import { formatDuration, minutesBetween } from "@jejak/shared/time";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import { formatElapsed, startedLabel } from "@/lib/format";
-import { useDebounced } from "@/lib/hooks";
-import { type NoteState, noteToSave, receiveServerNote } from "@/lib/note-sync";
-import { usePatchEntry, useStartTimer, useStopTimer } from "@/lib/queries";
+import { useStartTimer } from "@/lib/queries";
 import { validateTitleAndTicket } from "@/lib/validation";
 
 import { PlayIcon, StopIcon } from "./icons";
+import { NoteField } from "./note-field";
+import { useRunningEntry } from "./running-entry";
 import { TitleFields } from "./title-fields";
 import { useToast } from "./toast";
-
-const NOTE_SAVE_DEBOUNCE_MS = 500;
 
 type Props = {
   running: Entry | null;
@@ -73,7 +70,7 @@ function StartTimerForm() {
       onSubmit={submit}
       noValidate
       aria-label="Start timer"
-      className="mb-10 grid gap-4 rounded-card border border-line p-5"
+      className="mb-7 grid gap-3 rounded-card border border-line p-4"
     >
       <TitleFields
         idPrefix="timer"
@@ -90,8 +87,7 @@ function StartTimerForm() {
         </label>
         <textarea
           id="timer-note"
-          className="field min-h-11 resize-y"
-          rows={1}
+          className="field field-note min-h-28!"
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
@@ -101,112 +97,61 @@ function StartTimerForm() {
           <PlayIcon />
           {start.isPending ? "Starting…" : "Start timer"}
         </button>
-        <span className="text-sm text-muted">Past tasks autocomplete with their ticket.</span>
+        <span className="text-muted">Past tasks autocomplete with their ticket.</span>
       </div>
     </form>
   );
 }
 
 function RunningTimer({ running, now, timeZone, onSwitch }: Required<Props> & { running: Entry }) {
-  const [noteState, setNoteState] = useState<NoteState>({
-    local: running.note,
-    synced: running.note,
-  });
-  const debouncedNote = useDebounced(noteState.local, NOTE_SAVE_DEBOUNCE_MS);
-  const patch = usePatchEntry();
-  const stop = useStopTimer();
+  const entry = useRunningEntry();
   const toast = useToast();
   const startedAt = new Date(running.startedAt);
-  const { mutate: saveNote } = patch;
-
-  useEffect(() => {
-    setNoteState((current) => receiveServerNote(current, running.note));
-  }, [running.note]);
-
-  useEffect(() => {
-    const note = noteToSave(noteState, debouncedNote);
-
-    if (note === null) {
-      return;
-    }
-
-    saveNote(
-      { id: running.id, patch: { note } },
-      { onSuccess: () => setNoteState((current) => ({ ...current, synced: note })) },
-    );
-  }, [debouncedNote, noteState, running.id, saveNote]);
-
-  const saveUnsavedNote = async () => {
-    const note = noteState.local;
-
-    if (note !== noteState.synced) {
-      await patch.mutateAsync({ id: running.id, patch: { note } });
-      setNoteState((current) => ({ ...current, synced: note }));
-    }
-  };
-
-  const stopNow = () =>
-    saveUnsavedNote()
-      .then(() => stop.mutateAsync(undefined))
-      .then((entry) => {
-        const minutes = minutesBetween(startedAt, new Date(entry.endedAt ?? entry.startedAt));
-        toast({ message: `Stopped “${entry.title}” · ${formatDuration(minutes)}` });
-      })
-      .catch((error: Error) => toast({ message: error.message }));
 
   const switchTask = () =>
-    saveUnsavedNote()
+    entry
+      .saveNote()
       .then(onSwitch)
       .catch((error: Error) => toast({ message: `The note wasn't saved: ${error.message}` }));
 
   return (
     <section
       aria-label="Running timer"
-      className="mb-10 grid gap-4 rounded-card border border-accent bg-accent-soft p-5"
+      className="mb-7 grid gap-3 rounded-card border border-accent bg-accent-soft p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             {running.ticket && <span className="chip">{running.ticket}</span>}
-            <h2 className="text-xl break-words">{running.title}</h2>
+            <h3 className="text-lg wrap-anywhere">{running.title}</h3>
           </div>
-          <p className="mt-1 text-muted">Started {startedLabel(startedAt, now, timeZone)}</p>
+          <p className="text-muted">Started {startedLabel(startedAt, now, timeZone)}</p>
         </div>
-        <p className="font-display text-5xl leading-none font-medium tabular-nums">
+        <p className="text-[38px] leading-none font-semibold tracking-tight tabular-nums">
           {formatElapsed(startedAt, now)}
         </p>
       </div>
-      <div>
-        <label htmlFor="running-note" className="label">
-          What are you doing?
-        </label>
-        <textarea
-          id="running-note"
-          className="field min-h-18 resize-y"
-          value={noteState.local}
-          onChange={(event) => {
-            const local = event.target.value;
-            setNoteState((current) => ({ ...current, local }));
-          }}
-        />
-        {patch.isError && (
-          <p className="mt-1 text-sm text-danger">The note wasn't saved: {patch.error.message}</p>
-        )}
-      </div>
+      <NoteField
+        id="running-note"
+        label="What are you doing?"
+        note={entry.note}
+        onNote={entry.setNote}
+        error={entry.noteError}
+      />
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           className="btn btn-primary"
-          onClick={stopNow}
-          disabled={stop.isPending || patch.isPending}
+          onClick={entry.stop}
+          disabled={entry.isBusy}
         >
           <StopIcon />
-          {stop.isPending ? "Stopping…" : "Stop"}
+          {entry.isStopping ? "Stopping…" : "Stop"}
         </button>
         <button type="button" className="btn" onClick={switchTask}>
           Switch task
         </button>
-        <span className="text-sm text-muted">Starting another task stops this one.</span>
+        <span className="text-muted">Starting another task stops this one.</span>
       </div>
     </section>
   );

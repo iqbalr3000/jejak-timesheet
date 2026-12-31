@@ -6,6 +6,7 @@ import { AccountSection } from "@/components/account-section";
 import { ApiTokensSection } from "@/components/api-tokens-section";
 import { FieldError } from "@/components/field-error";
 import { CheckIcon } from "@/components/icons";
+import { SheetPage } from "@/components/sheet-page";
 import { fieldErrors } from "@/lib/api";
 import { useSettings, useUpdateSettings } from "@/lib/queries";
 import { applyTheme } from "@/lib/theme";
@@ -34,15 +35,19 @@ function SettingsPage() {
   const settings = useSettings().data;
 
   if (!settings) {
-    return <p className="text-muted">Loading…</p>;
+    return (
+      <SheetPage title="Settings">
+        <p className="text-muted">Loading…</p>
+      </SheetPage>
+    );
   }
 
   return (
-    <>
+    <SheetPage title="Settings">
       <SettingsForm settings={settings} />
       <ApiTokensSection timeZone={settings.timezone} />
       <AccountSection email={settings.email} />
-    </>
+    </SheetPage>
   );
 }
 
@@ -95,135 +100,132 @@ function SettingsForm({ settings }: { settings: Settings }) {
   };
 
   return (
-    <>
-      <h1 className="mb-6 text-3xl sm:text-4xl">Settings</h1>
-      <form onSubmit={submit} noValidate className="grid max-w-140 gap-5">
-        <div>
-          <label htmlFor="settings-name" className="label">
-            Your name
-          </label>
-          <input
-            id="settings-name"
-            className="field"
-            autoComplete="name"
-            maxLength={MAX_TEXT_LENGTH}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            aria-invalid={Boolean(errors.name)}
-            aria-describedby={errors.name ? "settings-name-error" : undefined}
-          />
-          <p className="mt-1 text-sm text-muted">Shown on the report header.</p>
-          <FieldError id="settings-name-error" message={errors.name} />
+    <form onSubmit={submit} noValidate className="grid max-w-140 gap-5">
+      <div>
+        <label htmlFor="settings-name" className="label">
+          Your name
+        </label>
+        <input
+          id="settings-name"
+          className="field"
+          autoComplete="name"
+          maxLength={MAX_TEXT_LENGTH}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          aria-invalid={Boolean(errors.name)}
+          aria-describedby={errors.name ? "settings-name-error" : undefined}
+        />
+        <p className="mt-1 text-sm text-muted">Shown on the report header.</p>
+        <FieldError id="settings-name-error" message={errors.name} />
+      </div>
+      <div>
+        <label htmlFor="settings-client" className="label">
+          Client
+        </label>
+        <input
+          id="settings-client"
+          className="field"
+          maxLength={MAX_TEXT_LENGTH}
+          value={client}
+          onChange={(event) => setClient(event.target.value)}
+          aria-invalid={Boolean(errors.client)}
+          aria-describedby={errors.client ? "settings-client-error" : undefined}
+        />
+        <FieldError id="settings-client-error" message={errors.client} />
+      </div>
+      <div>
+        <label htmlFor="settings-target" className="label">
+          Daily target (hours)
+        </label>
+        <input
+          id="settings-target"
+          type="number"
+          inputMode="decimal"
+          min="0.5"
+          max="24"
+          step="0.25"
+          className="field max-w-40"
+          value={targetHours}
+          onChange={(event) => setTargetHours(event.target.value)}
+          aria-invalid={Boolean(errors.dailyTargetMinutes)}
+          aria-describedby={errors.dailyTargetMinutes ? "settings-target-error" : undefined}
+        />
+        <FieldError id="settings-target-error" message={errors.dailyTargetMinutes} />
+      </div>
+      <fieldset aria-describedby={errors.workDays ? "settings-days-error" : undefined}>
+        <legend className="label">Work days</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {weekdays.map((day) => (
+            <button
+              key={day.value}
+              type="button"
+              aria-pressed={workDays.includes(day.value)}
+              onClick={() => toggleDay(day.value)}
+              className="seg-option"
+            >
+              {day.label}
+            </button>
+          ))}
         </div>
-        <div>
-          <label htmlFor="settings-client" className="label">
-            Client
-          </label>
-          <input
-            id="settings-client"
-            className="field"
-            maxLength={MAX_TEXT_LENGTH}
-            value={client}
-            onChange={(event) => setClient(event.target.value)}
-            aria-invalid={Boolean(errors.client)}
-            aria-describedby={errors.client ? "settings-client-error" : undefined}
-          />
-          <FieldError id="settings-client-error" message={errors.client} />
+        <p className="mt-1 text-sm text-muted">
+          Days off have no target; hours on them still count.
+        </p>
+        <FieldError id="settings-days-error" message={errors.workDays} />
+      </fieldset>
+      <div>
+        <label htmlFor="settings-timezone" className="label">
+          Timezone
+        </label>
+        <select
+          id="settings-timezone"
+          className="field"
+          value={timezone}
+          onChange={(event) => setTimezone(event.target.value)}
+          aria-invalid={Boolean(errors.timezone)}
+          aria-describedby={errors.timezone ? "settings-timezone-error" : undefined}
+        >
+          {timeZones.map((zone) => (
+            <option key={zone}>{zone}</option>
+          ))}
+        </select>
+        <p className="mt-1 text-sm text-muted">
+          An entry belongs to the day it starts in this timezone.
+        </p>
+        <FieldError id="settings-timezone-error" message={errors.timezone} />
+      </div>
+      <fieldset>
+        <legend className="label">Theme</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {themes.map((theme) => (
+            <button
+              key={theme}
+              type="button"
+              aria-pressed={(saveTheme.variables?.theme ?? settings.theme) === theme}
+              onClick={() => pickTheme(theme)}
+              className="seg-option"
+            >
+              {themeLabels[theme]}
+            </button>
+          ))}
         </div>
-        <div>
-          <label htmlFor="settings-target" className="label">
-            Daily target (hours)
-          </label>
-          <input
-            id="settings-target"
-            type="number"
-            inputMode="decimal"
-            min="0.5"
-            max="24"
-            step="0.25"
-            className="field max-w-40"
-            value={targetHours}
-            onChange={(event) => setTargetHours(event.target.value)}
-            aria-invalid={Boolean(errors.dailyTargetMinutes)}
-            aria-describedby={errors.dailyTargetMinutes ? "settings-target-error" : undefined}
-          />
-          <FieldError id="settings-target-error" message={errors.dailyTargetMinutes} />
-        </div>
-        <fieldset aria-describedby={errors.workDays ? "settings-days-error" : undefined}>
-          <legend className="label">Work days</legend>
-          <div className="flex flex-wrap gap-1.5">
-            {weekdays.map((day) => (
-              <button
-                key={day.value}
-                type="button"
-                aria-pressed={workDays.includes(day.value)}
-                onClick={() => toggleDay(day.value)}
-                className="min-h-11 w-13 cursor-pointer rounded-lg border border-line bg-bg font-medium aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
-              >
-                {day.label}
-              </button>
-            ))}
-          </div>
-          <p className="mt-1 text-sm text-muted">
-            Days off have no target; hours on them still count.
+        {saveTheme.isError && (
+          <p className="mt-1 text-sm text-danger">
+            The theme wasn't saved: {saveTheme.error.message}
           </p>
-          <FieldError id="settings-days-error" message={errors.workDays} />
-        </fieldset>
-        <div>
-          <label htmlFor="settings-timezone" className="label">
-            Timezone
-          </label>
-          <select
-            id="settings-timezone"
-            className="field"
-            value={timezone}
-            onChange={(event) => setTimezone(event.target.value)}
-            aria-invalid={Boolean(errors.timezone)}
-            aria-describedby={errors.timezone ? "settings-timezone-error" : undefined}
-          >
-            {timeZones.map((zone) => (
-              <option key={zone}>{zone}</option>
-            ))}
-          </select>
-          <p className="mt-1 text-sm text-muted">
-            An entry belongs to the day it starts in this timezone.
-          </p>
-          <FieldError id="settings-timezone-error" message={errors.timezone} />
-        </div>
-        <fieldset>
-          <legend className="label">Theme</legend>
-          <div className="flex flex-wrap gap-1.5">
-            {themes.map((theme) => (
-              <button
-                key={theme}
-                type="button"
-                aria-pressed={(saveTheme.variables?.theme ?? settings.theme) === theme}
-                onClick={() => pickTheme(theme)}
-                className="seg-option"
-              >
-                {themeLabels[theme]}
-              </button>
-            ))}
-          </div>
-          {saveTheme.isError && (
-            <p className="mt-1 text-sm text-danger">
-              The theme wasn't saved: {saveTheme.error.message}
-            </p>
-          )}
-        </fieldset>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="btn btn-primary" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : "Save settings"}
-          </button>
-          {save.isSuccess && (
-            <span className="flex items-center gap-1.5 text-accent">
-              <CheckIcon />
-              Saved
-            </span>
-          )}
-          {save.isError && <span className="text-danger">{save.error.message}</span>}
-        </div>
-      </form>
-    </>
+        )}
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className="btn btn-primary" disabled={save.isPending}>
+          {save.isPending ? "Saving…" : "Save settings"}
+        </button>
+        {save.isSuccess && (
+          <span className="flex items-center gap-1.5 text-done">
+            <CheckIcon />
+            Saved
+          </span>
+        )}
+        {save.isError && <span className="text-danger">{save.error.message}</span>}
+      </div>
+    </form>
   );
 }

@@ -13,7 +13,7 @@ daily target, and send your client a clean report.
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL_18-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
-<img src="docs/images/today.png" width="800" alt="Today page: a running timer, progress against a 4-hour target, and the day's entries" />
+<img src="docs/images/today.png" width="800" alt="Day page: a running timer with its note, progress against a 4-hour target, and the day's entries" />
 
 </div>
 
@@ -23,8 +23,9 @@ answers requests from that machine.
 
 ## Features
 
-- **Timer:** one timer at a time, with an optional ticket and a note. Starting another task
-  stops the current one.
+- **Timer:** one timer at a time, with an optional ticket and a note. Start or stop it on the
+  Day page, or from a bar at the bottom of the others. Starting another task stops the current one.
+- **Notes with links:** pull requests and issues show as short links, such as `shop-api #301`.
 - **Manual entries:** add or edit time afterwards. The database rejects overlapping entries,
   so no hour is billed twice.
 - **Forgotten timer:** a banner appears when a timer has run for 4 hours or since an earlier
@@ -40,7 +41,7 @@ answers requests from that machine.
 
 | Calendar | Report |
 |---|---|
-| <img src="docs/images/calendar.png" alt="Month calendar with hours per day, target status, and days off" /> | <img src="docs/images/report.png" alt="Report with entries grouped by day and a day off row" /> |
+| <img src="docs/images/calendar.png" alt="Month calendar with hours per day, target status, and days off" /> | <img src="docs/images/report.png" alt="Report with entries grouped by day, and the timer bar at the bottom" /> |
 
 <sub>The screenshots use made-up data.</sub>
 

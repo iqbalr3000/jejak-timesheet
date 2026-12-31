@@ -1,8 +1,43 @@
 import { describe, expect, it } from "vitest";
 
-import { noteToSave, receiveServerNote } from "./note-sync";
+import { followRunningEntry, noteLeftBehind, noteToSave, receiveServerNote } from "./note-sync";
 
 const clean = { local: "old", synced: "old" };
+const typing = { entryId: "a", local: "typed", synced: "old" };
+
+describe("followRunningEntry", () => {
+  it("starts from the server note of a new timer", () => {
+    expect(followRunningEntry(typing, { id: "b", note: "new" })).toEqual({
+      entryId: "b",
+      local: "new",
+      synced: "new",
+    });
+  });
+
+  it("keeps unsaved typing while the same timer is loaded again", () => {
+    expect(followRunningEntry(typing, { id: "a", note: "old" })).toBe(typing);
+    expect(followRunningEntry(typing, { id: "a", note: "from Claude" })).toBe(typing);
+  });
+
+  it("holds nothing when no timer runs", () => {
+    expect(followRunningEntry(typing, null)).toBeNull();
+  });
+});
+
+describe("noteLeftBehind", () => {
+  it.each([null, { id: "b" }])("is the unsaved note of the previous timer, now %o", (running) => {
+    expect(noteLeftBehind(typing, running)).toEqual({ entryId: "a", note: "typed" });
+  });
+
+  it("is nothing while that timer still runs", () => {
+    expect(noteLeftBehind(typing, { id: "a" })).toBeNull();
+  });
+
+  it("is nothing when everything was saved", () => {
+    expect(noteLeftBehind({ entryId: "a", ...clean }, null)).toBeNull();
+    expect(noteLeftBehind(null, null)).toBeNull();
+  });
+});
 
 describe("receiveServerNote", () => {
   it("takes a newer server note when nothing was typed locally", () => {

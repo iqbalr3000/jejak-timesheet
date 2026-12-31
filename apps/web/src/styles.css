@@ -2,22 +2,22 @@
 
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #1b1f24);
-  --surface: light-dark(#f4f6f8, #242a31);
-  --line: light-dark(#e2e6ea, #39414a);
-  --field-line: light-dark(#8b95a1, #6f7a86);
-  --placeholder: light-dark(#7a8593, #8794a1);
-  --ink: light-dark(#0f172a, #e8edf2);
-  --muted: light-dark(#526070, #a8b3bf);
-  --accent: light-dark(#0f7a55, #4cc79a);
-  --on-accent: light-dark(#ffffff, #08251a);
-  --accent-soft: light-dark(#e6f4ee, #1c3b31);
-  --selected: light-dark(#334155, #cbd5e1);
-  --on-selected: light-dark(#ffffff, #1b1f24);
-  --warn: light-dark(#8a5300, #f0b453);
-  --warn-soft: light-dark(#fff4e0, #3a2f19);
-  --danger: light-dark(#b42318, #ff8a80);
-  --danger-soft: light-dark(#fdecea, #402421);
+  --frame: light-dark(#f5f5f4, #0c0a09);
+  --bg: light-dark(#ffffff, #1a1715);
+  --surface: light-dark(#fafaf9, #221e1b);
+  --hover: light-dark(#f0efee, #2b2623);
+  --line: light-dark(#e7e5e4, #332e2a);
+  --field-line: light-dark(#8c8580, #7d756f);
+  --ink: light-dark(#1c1917, #fafaf9);
+  --muted: light-dark(#57534e, #a8a29e);
+  --accent: light-dark(#2563eb, #60a5fa);
+  --on-accent: light-dark(#ffffff, #0b1220);
+  --accent-soft: light-dark(#eff4ff, #1b2740);
+  --done: light-dark(#15803d, #4ade80);
+  --warn: light-dark(#b45309, #fbbf24);
+  --warn-soft: light-dark(#fff8eb, #2e2415);
+  --danger: light-dark(#b91c1c, #f87171);
+  --danger-soft: light-dark(#fef2f2, #3a1d1b);
 }
 
 @media (min-width: 640px) {
@@ -35,50 +35,50 @@
 }
 
 @theme inline {
+  --color-frame: var(--frame);
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-hover: var(--hover);
   --color-line: var(--line);
   --color-field-line: var(--field-line);
-  --color-placeholder: var(--placeholder);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-accent-soft: var(--accent-soft);
-  --color-selected: var(--selected);
-  --color-on-selected: var(--on-selected);
+  --color-done: var(--done);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-display: "Space Grotesk Variable", "Inter Variable", system-ui, sans-serif;
   --radius-card: 10px;
+  --breakpoint-desk: 53.75rem;
 }
 
 @layer base {
   body {
-    @apply bg-bg font-sans text-ink antialiased;
+    @apply bg-frame font-sans text-ink antialiased;
     overflow-x: clip;
   }
 
   h1,
   h2,
   h3 {
-    @apply font-display font-semibold;
+    @apply font-semibold tracking-tight;
   }
 
   :focus-visible {
-    @apply outline-3 outline-offset-2 outline-accent;
+    @apply outline-2 outline-offset-1 outline-accent;
   }
 
   dialog::backdrop {
-    background: rgb(0 0 0 / 0.4);
+    background: rgb(0 0 0 / 0.35);
   }
 }
 
 @utility btn {
-  @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-bg px-4 font-medium text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-55;
+  @apply inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-bg px-3 font-medium whitespace-nowrap text-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-55 pointer-coarse:min-h-11;
 }
 
 @utility btn-primary {
@@ -90,7 +90,7 @@
 }
 
 @utility btn-icon {
-  @apply w-11 px-0;
+  @apply w-9 flex-none px-0 pointer-coarse:w-11;
 }
 
 /* The build compiles light-dark() into variables resolved once on :root, so color-scheme
@@ -98,33 +98,50 @@
 @utility paper-light {
   color-scheme: light;
   --bg: #ffffff;
-  --surface: #f4f6f8;
-  --line: #e2e6ea;
-  --ink: #0f172a;
-  --muted: #526070;
-  --accent: #0f7a55;
+  --surface: #fafaf9;
+  --line: #e7e5e4;
+  --ink: #1c1917;
+  --muted: #57534e;
+  --accent: #2563eb;
 }
 
 @utility seg-option {
-  @apply min-h-11 cursor-pointer rounded-lg border border-line bg-bg px-4 font-medium hover:bg-surface aria-pressed:border-selected aria-pressed:bg-selected aria-pressed:text-on-selected;
+  @apply min-h-9 cursor-pointer rounded-lg border border-line bg-bg px-3 font-medium hover:bg-hover aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg pointer-coarse:min-h-11;
 }
 
 @utility field {
-  @apply min-h-11 w-full rounded-lg border border-field-line bg-bg px-3 py-2 text-base placeholder:text-placeholder aria-invalid:border-danger;
+  @apply min-h-9 w-full rounded-lg border border-field-line bg-bg px-2.5 py-1.5 placeholder:text-muted aria-invalid:border-danger pointer-coarse:min-h-11 pointer-coarse:text-[max(1rem,16px)];
+}
+
+/* Important, because both utilities have the same weight and .field would otherwise win. */
+@utility field-note {
+  @apply field-sizing-content max-h-[60vh] px-3.5! py-3! text-[max(1rem,16px)]! leading-relaxed;
 }
 
 @utility label {
-  @apply mb-1 block text-sm font-medium;
+  @apply mb-1 block font-medium;
 }
 
 @utility chip {
-  @apply inline-block rounded-md border border-line bg-surface px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap;
+  @apply inline-block rounded-full border border-line px-2 text-[0.8rem] leading-5 font-medium whitespace-nowrap;
+}
+
+@utility tab {
+  @apply flex min-h-9 items-center rounded-lg px-2.5 font-medium text-muted hover:bg-hover aria-[current=page]:bg-hover aria-[current=page]:text-ink pointer-coarse:min-h-11;
+}
+
+@utility side-link {
+  @apply flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 font-medium text-muted hover:bg-hover aria-[current=page]:bg-bg aria-[current=page]:text-ink aria-[current=page]:ring-1 aria-[current=page]:ring-line pointer-coarse:min-h-11;
 }
 
 @media print {
   :root,
   :root[data-theme] {
     color-scheme: light;
+  }
+
+  body {
+    background: #ffffff;
   }
 }
 

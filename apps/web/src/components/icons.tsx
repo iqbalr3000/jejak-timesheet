@@ -78,8 +78,35 @@ export const AlertIcon = () => (
   </Icon>
 );
 
+export const MenuIcon = () => (
+  <Icon>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Icon>
+);
+
+export const TimesheetIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Icon>
+);
+
+export const TeamIcon = () => (
+  <Icon>
+    <circle cx="9" cy="8" r="4" />
+    <path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M19 14c2 1 3 3 3 6" />
+  </Icon>
+);
+
+export const SettingsIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2" />
+  </Icon>
+);
+
 export const LogoIcon = () => (
-  <Icon size={26}>
+  <Icon size={24}>
     <ellipse cx="8" cy="8" rx="3" ry="4.5" strokeWidth="1.8" />
     <ellipse cx="16" cy="15" rx="3" ry="4.5" strokeWidth="1.8" />
   </Icon>

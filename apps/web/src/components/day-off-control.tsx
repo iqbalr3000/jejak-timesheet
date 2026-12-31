@@ -96,7 +96,7 @@ function DayOffDialog({
       ref={dialog}
       onClose={onClose}
       aria-labelledby="day-off-title"
-      className="m-auto w-[min(540px,calc(100vw-32px))] rounded-[14px] border border-line bg-bg p-0 text-ink"
+      className="m-auto w-[min(560px,calc(100vw-32px))] rounded-xl border border-line bg-bg p-0 text-ink shadow-2xl"
     >
       {isOpen && <DayOffForm date={date} onDone={onClose} />}
     </dialog>

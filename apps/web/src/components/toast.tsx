@@ -29,7 +29,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toast && (
           <div
             role="status"
-            className="fixed bottom-6 left-1/2 z-30 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-card bg-selected px-5 py-3 text-on-selected shadow-lg"
+            className="fixed bottom-20 left-1/2 z-30 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3.5 rounded-card bg-ink px-4 py-2.5 text-bg shadow-lg"
           >
             <span>{toast.message}</span>
             {toast.undo && (
