@@ -17,6 +17,7 @@ import {
 } from "@/lib/queries";
 import { validateTitleAndTicket } from "@/lib/validation";
 
+import { RunningUsage, useHasClients } from "./client-usage";
 import { EntryTitle } from "./entry-title";
 import { EditIcon, PlayIcon, StopIcon } from "./icons";
 import { Modal } from "./modal";
@@ -63,6 +64,7 @@ export function TimerBar() {
 function RunningBar({ running, settings }: { running: Entry; settings: Settings }) {
   const now = useNow();
   const entry = useRunningEntry();
+  const hasClients = useHasClients();
   const toast = useToast();
   const [isEditingNote, setIsEditingNote] = useState(false);
   const firstLine = entry.note.split("\n").find((line) => line.trim() !== "");
@@ -103,7 +105,8 @@ function RunningBar({ running, settings }: { running: Entry; settings: Settings 
         )}
       </span>
       <span className="flex-none tabular-nums max-desk:hidden">
-        <TimeLeftToday settings={settings} now={now} />
+        {hasClients === true && <RunningUsage running={running} now={now} />}
+        {hasClients === false && <TimeLeftToday settings={settings} now={now} />}
       </span>
       <button
         type="button"

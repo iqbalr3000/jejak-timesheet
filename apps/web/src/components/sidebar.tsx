@@ -2,11 +2,13 @@ import type { Settings } from "@jejak/shared/settings";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
+import { useInbox } from "@/lib/event-queries";
 import { useProjects } from "@/lib/project-queries";
 
 import { Avatar } from "./avatar";
 import { useCloseOnBackdrop } from "./backdrop";
 import {
+  InboxIcon,
   LogoIcon,
   MyWorkIcon,
   PlusIcon,
@@ -56,6 +58,11 @@ export function SidebarContent({ settings, onNewProject, onSearch, onNavigate }:
           <MyWorkIcon />
           My work
         </Link>
+        <Link to="/inbox" className="side-link" onClick={onNavigate}>
+          <InboxIcon />
+          Inbox
+          <UnreadCount />
+        </Link>
         <Link
           to="/day"
           className="side-link"
@@ -90,6 +97,17 @@ export function SidebarContent({ settings, onNewProject, onSearch, onNavigate }:
         </p>
       )}
     </>
+  );
+}
+
+function UnreadCount() {
+  const count = useInbox().data?.pages[0]?.unreadCount ?? 0;
+
+  return count === 0 ? null : (
+    <span className="ml-auto text-sm font-semibold text-accent tabular-nums">
+      {count}
+      <span className="sr-only"> unread</span>
+    </span>
   );
 }
 

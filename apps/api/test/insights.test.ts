@@ -28,8 +28,8 @@ describe("GET /api/days", () => {
     const res = await call(app, "GET", "/days?from=2026-12-01&to=2026-12-31");
 
     expect(await res.json()).toEqual([
-      { date: "2026-12-15", minutes: 270 },
-      { date: "2026-12-16", minutes: 105 },
+      { date: "2026-12-15", minutes: 270, clients: [{ clientId: null, minutes: 270 }] },
+      { date: "2026-12-16", minutes: 105, clients: [{ clientId: null, minutes: 105 }] },
     ]);
   });
 });

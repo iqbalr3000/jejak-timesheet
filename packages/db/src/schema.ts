@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -17,6 +18,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 type TaskStatus = "todo" | "in_progress" | "in_review" | "done";
+type TaskEventKind = "comment" | "created" | "subtasks" | "status" | "assignee" | "due_date";
+type NotificationReason = "mention" | "comment" | "change" | "assigned";
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
@@ -64,6 +67,26 @@ export const clients = pgTable(
   (table) => [
     uniqueIndex("clients_name_unique").on(sql`lower(${table.name})`),
     check("clients_name_length", sql`char_length(${table.name}) between 1 and 100`),
+  ],
+);
+
+export const clientLimits = pgTable(
+  "client_limits",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "restrict" }),
+    validFrom: date("valid_from", { mode: "string" }).notNull(),
+    dailyMinutes: integer("daily_minutes"),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.clientId, table.validFrom] }),
+    check("client_limits_range", sql`${table.dailyMinutes} between 30 and 1440`),
   ],
 );
 
@@ -240,6 +263,61 @@ export const apiTokens = pgTable(
   ],
 );
 
+export const taskEvents = pgTable(
+  "task_events",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    via: text("via"),
+    kind: text("kind").$type<TaskEventKind>().notNull(),
+    body: text("body"),
+    fromValue: text("from_value"),
+    toValue: text("to_value"),
+    createdAt,
+  },
+  (table) => [
+    index("task_events_task_idx").on(table.taskId, table.id),
+    check(
+      "task_events_kind_valid",
+      sql`${table.kind} in ('comment', 'created', 'subtasks', 'status', 'assignee', 'due_date')`,
+    ),
+    check(
+      "task_events_body_when_comment",
+      sql`(${table.kind} = 'comment') = (${table.body} is not null)`,
+    ),
+    check("task_events_body_length", sql`char_length(${table.body}) between 1 and 5000`),
+  ],
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    eventId: bigint("event_id", { mode: "number" })
+      .notNull()
+      .references(() => taskEvents.id, { onDelete: "cascade" }),
+    reason: text("reason").$type<NotificationReason>().notNull(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.eventId] }),
+    index("notifications_event_idx").on(table.eventId),
+    index("notifications_unread_idx").on(table.userId).where(sql`${table.readAt} is null`),
+    check(
+      "notifications_reason_valid",
+      sql`${table.reason} in ('mention', 'comment', 'change', 'assigned')`,
+    ),
+  ],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type EntryRow = typeof entries.$inferSelect;
 export type TaskRow = typeof tasks.$inferSelect;
+export type TaskEventRow = typeof taskEvents.$inferSelect;

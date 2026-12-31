@@ -17,6 +17,7 @@ const loaded: EntryFormState = {
 describe("valuesBefore", () => {
   const entry = {
     id: "entry",
+    userId: "me",
     title: "Fix retry",
     ticket: null,
     note: "Old note",
@@ -59,6 +60,7 @@ describe("nextFreeTimes", () => {
 
   const entry = (startedAt: string, endedAt: string | null) => ({
     id: startedAt,
+    userId: "me",
     title: "Work",
     ticket: null,
     note: "",

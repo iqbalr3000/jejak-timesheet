@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { isLongNote, noteLinks, noteParts, textWithoutLinkLines } from "@/lib/note-links";
 
-function NoteLink({ url, label }: { url: string; label: string }) {
+export function NoteLink({ url, label }: { url: string; label: string }) {
   return (
     <a
       href={url}

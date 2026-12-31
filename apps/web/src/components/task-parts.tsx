@@ -155,14 +155,23 @@ type TaskLinkProps = {
   title?: string;
   className?: string;
   onOpen?: () => void;
+  onFollow?: () => void;
   children: ReactNode;
 };
 
-export function TaskLink({ taskKey, title, className = "", onOpen, children }: TaskLinkProps) {
+export function TaskLink({
+  taskKey,
+  title,
+  className = "",
+  onOpen,
+  onFollow,
+  children,
+}: TaskLinkProps) {
   const openTask = useOpenTask();
 
   const open = (event: MouseEvent) => {
     const opensElsewhere = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    onFollow?.();
 
     if (!opensElsewhere) {
       event.preventDefault();

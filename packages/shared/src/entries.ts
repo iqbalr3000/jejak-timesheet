@@ -107,9 +107,13 @@ export const dateRangeSchema = z
   });
 
 export const NO_PROJECT = "none";
+export const EVERYONE = "all";
+
+export const daysOffQuerySchema = dateRangeSchema.safeExtend({ person: z.uuid().optional() });
 
 export const entriesQuerySchema = dateRangeSchema
   .safeExtend({
+    person: z.union([z.literal(EVERYONE), z.uuid()]).optional(),
     project: z.union([z.literal(NO_PROJECT), z.uuid()]).optional(),
     client: z.uuid().optional(),
   })
@@ -131,6 +135,7 @@ export type EntryFilter = Pick<EntriesQuery, "project" | "client">;
 
 export const entrySchema = z.object({
   id: z.string(),
+  userId: z.string(),
   title: z.string(),
   ticket: z.string().nullable(),
   note: z.string(),
@@ -153,7 +158,11 @@ export type TimerStartResponse = z.infer<typeof timerStartResponseSchema>;
 export const titleSuggestionSchema = z.object({ title: z.string(), ticket: z.string().nullable() });
 export type TitleSuggestion = z.infer<typeof titleSuggestionSchema>;
 
-export const dayTotalSchema = z.object({ date: z.string(), minutes: z.number() });
+export const dayTotalSchema = z.object({
+  date: z.string(),
+  minutes: z.number(),
+  clients: z.array(z.object({ clientId: z.string().nullable(), minutes: z.number() })),
+});
 export type DayTotal = z.infer<typeof dayTotalSchema>;
 
 export const overlapDetailsSchema = z.object({

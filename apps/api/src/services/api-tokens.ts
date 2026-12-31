@@ -4,7 +4,7 @@ import { AppError } from "@jejak/shared/errors";
 import { and, desc, eq } from "drizzle-orm";
 
 import { generateToken, hashToken } from "../lib/credentials";
-import type { SignedInUser } from "../types";
+import type { Viewer } from "../types";
 
 const visibleColumns = {
   id: apiTokens.id,
@@ -28,7 +28,7 @@ export async function findApiTokenUser(
   db: Database,
   token: string,
   now: Date,
-): Promise<SignedInUser | null> {
+): Promise<Viewer | null> {
   const [used] = await db
     .update(apiTokens)
     .set({ lastUsedAt: now })
@@ -40,9 +40,9 @@ export async function findApiTokenUser(
         eq(users.isActive, true),
       ),
     )
-    .returning({ userId: users.id, role: users.role });
+    .returning({ userId: users.id, role: users.role, via: apiTokens.name });
 
-  return used ? { userId: used.userId, role: used.role as Role } : null;
+  return used ? { ...used, role: used.role as Role } : null;
 }
 
 export async function listApiTokens(db: Database, userId: string): Promise<ApiToken[]> {

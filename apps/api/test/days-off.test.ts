@@ -133,7 +133,9 @@ describe("a day off with hours", () => {
 
     await mark(CHRISTMAS, { reason: "Christmas" });
 
-    expect(totalsBefore).toEqual([{ date: CHRISTMAS, minutes: 60 }]);
+    expect(totalsBefore).toEqual([
+      { date: CHRISTMAS, minutes: 60, clients: [{ clientId: null, minutes: 60 }] },
+    ]);
     expect(await (await call(app, "GET", `/days?${DECEMBER}`)).json()).toEqual(totalsBefore);
     expect(await (await call(app, "GET", `/reports/entries.csv?${DECEMBER}`)).text()).toBe(
       csvBefore,

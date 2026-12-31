@@ -100,6 +100,7 @@ function CreateProjectForm({
   const [isKeyTyped, setIsKeyTyped] = useState(false);
   const [includeExisting, setIncludeExisting] = useState<boolean>();
   const [errors, setErrors] = useState<FormErrors>({});
+  const projects = useProjects().data ?? [];
   const create = useCreateProject();
   const navigate = useNavigate();
   const toast = useToast();
@@ -130,11 +131,24 @@ function CreateProjectForm({
       return;
     }
 
+    const knownClients = clientsOf(projects);
+
     create.mutate(
       { ...values, ...(includeExisting && { includeExistingEntries: true }) },
       {
         onSuccess: (project) => {
-          toast({ message: `Created ${project.name}` });
+          const isNewClient =
+            project.client !== null && !knownClients.some(({ id }) => id === project.client?.id);
+
+          toast({
+            message: `Created ${project.name}`,
+            action: isNewClient
+              ? {
+                  label: `Set limits for ${project.client?.name}`,
+                  run: () => void navigate({ to: "/team" }),
+                }
+              : undefined,
+          });
           onDone();
           void navigate({ to: "/projects/$key", params: { key: project.key } });
         },

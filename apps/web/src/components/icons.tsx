@@ -81,6 +81,12 @@ export const MyWorkIcon = () => (
   </Icon>
 );
 
+export const InboxIcon = () => (
+  <Icon>
+    <path d="M4 13l3-8h10l3 8v6H4zM4 13h5l1 3h4l1-3h5" />
+  </Icon>
+);
+
 export const CloseIcon = () => (
   <Icon>
     <path d="M6 6l12 12M18 6L6 18" />

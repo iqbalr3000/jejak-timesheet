@@ -7,7 +7,6 @@ import {
   isDateString,
   isForgottenTimer,
   localDate,
-  minutesByDay,
 } from "./time";
 
 const JAKARTA = "Asia/Jakarta";
@@ -85,24 +84,5 @@ describe("isForgottenTimer", () => {
     const tenMinutesLater = at("2026-12-15T17:00:00Z");
 
     expect(isForgottenTimer(startedYesterday2350, tenMinutesLater, JAKARTA)).toBe(true);
-  });
-});
-
-describe("minutesByDay", () => {
-  it("counts an entry crossing midnight on the day it started", () => {
-    const entry = { startedAt: at("2026-12-15T16:50:00Z"), endedAt: at("2026-12-15T17:20:00Z") };
-
-    const totals = minutesByDay([entry], JAKARTA, at("2026-12-16T06:00:00Z"));
-
-    expect(Object.fromEntries(totals)).toEqual({ "2026-12-15": 30 });
-  });
-
-  it("counts a running entry up to now", () => {
-    const finished = { startedAt: at("2026-12-16T01:00:00Z"), endedAt: at("2026-12-16T01:15:00Z") };
-    const running = { startedAt: at("2026-12-16T02:00:00Z"), endedAt: null };
-
-    const totals = minutesByDay([finished, running], JAKARTA, at("2026-12-16T02:45:00Z"));
-
-    expect(Object.fromEntries(totals)).toEqual({ "2026-12-16": 60 });
   });
 });

@@ -51,12 +51,12 @@ export function useUpdateSettings() {
   });
 }
 
-export function entriesSearch(range: DateRange, filter: EntryFilter = {}): string {
-  return new URLSearchParams({ ...range, ...filter }).toString();
+export function entriesSearch(range: DateRange, filter: EntryFilter = {}, person?: string): string {
+  return new URLSearchParams({ ...range, ...filter, ...(person && { person }) }).toString();
 }
 
-export function useEntries(range: DateRange, filter: EntryFilter = {}) {
-  const search = entriesSearch(range, filter);
+export function useEntries(range: DateRange, filter: EntryFilter = {}, person?: string) {
+  const search = entriesSearch(range, filter, person);
 
   return useQuery({
     queryKey: ["entries", search],
@@ -72,11 +72,12 @@ export function useDays(range: DateRange) {
   });
 }
 
-export function useDaysOff(range: DateRange) {
+export function useDaysOff(range: DateRange, person?: string) {
+  const search = entriesSearch(range, {}, person);
+
   return useQuery({
-    queryKey: ["days-off", range.from, range.to],
-    queryFn: () =>
-      apiFetch(`/days-off?from=${range.from}&to=${range.to}`, { schema: z.array(dayOffSchema) }),
+    queryKey: ["days-off", search],
+    queryFn: () => apiFetch(`/days-off?${search}`, { schema: z.array(dayOffSchema) }),
   });
 }
 

@@ -36,12 +36,13 @@ beforeEach(async () => {
 });
 
 describe("GET /api/people", () => {
-  it("shows the owner everyone's email and role", async () => {
+  it("shows the owner everyone's email, role and timezone", async () => {
     const people = z.array(personSchema).parse(await (await call(app, "GET", "/people")).json());
+    const common = { name: "", isActive: true, timezone: "Asia/Jakarta" };
 
     expect(people).toEqual([
-      { id: ownerId, name: "", isActive: true, email: "owner@jejak.test", role: "owner" },
-      { id: memberId, name: "", isActive: true, email: "member@jejak.test", role: "member" },
+      { ...common, id: ownerId, email: "owner@jejak.test", role: "owner" },
+      { ...common, id: memberId, email: "member@jejak.test", role: "member" },
     ]);
   });
 

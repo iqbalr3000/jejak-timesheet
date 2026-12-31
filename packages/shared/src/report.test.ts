@@ -130,6 +130,36 @@ describe("reportToCsv", () => {
     ]);
   });
 
+  it("puts each person's hours on their own day and names them in a last column", () => {
+    const sameHour = {
+      startedAt: new Date("2026-12-16T01:00:00Z"),
+      endedAt: new Date("2026-12-16T02:00:00Z"),
+    };
+    const nadya = entry({
+      id: "a",
+      ...sameHour,
+      person: { name: "Nadya Putri", timeZone: JAKARTA },
+    });
+    const sam = entry({
+      id: "b",
+      ...sameHour,
+      person: { name: "Lee, Sam", timeZone: "America/New_York" },
+    });
+
+    expect(reportToCsv(buildReport([nadya, sam], "UTC", [], true)).split("\r\n")).toEqual([
+      "Date,Start,End,Ticket,Task,Notes,Duration,Minutes,Person",
+      '2026-12-15,20:00,21:00,,Task,,1:00,60,"Lee, Sam"',
+      "2026-12-16,08:00,09:00,,Task,,1:00,60,Nadya Putri",
+      "",
+    ]);
+  });
+
+  it("keeps the Person column when the team has no hours", () => {
+    expect(reportToCsv(buildReport([], JAKARTA, [], true))).toBe(
+      "Date,Start,End,Ticket,Task,Notes,Duration,Minutes,Person\r\n",
+    );
+  });
+
   it("writes no row for a day off", () => {
     expect(reportToCsv(buildReport([meeting], JAKARTA, [holiday]))).toBe(
       "Date,Start,End,Ticket,Task,Notes,Duration,Minutes\r\n2026-12-16,09:00,09:45,,Task,,0:45,45\r\n",

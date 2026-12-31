@@ -5,7 +5,7 @@
 # Jejak Timesheet
 
 A self-hosted timesheet and task board for freelancers and small teams. Plan tasks, track time on
-them, check it against a daily target, and send your client a clean report.
+them, check it against a daily limit per client, and send your client a clean report.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
@@ -30,7 +30,7 @@ answers requests from that machine.
   so no hour is billed twice.
 - **Forgotten timer:** a banner appears when a timer has run for 4 hours or since an earlier
   day, and lets you pick the real end time.
-- **Calendar:** hours per day against your daily target, for the whole month.
+- **Calendar:** hours per day against your daily limits, for the whole month.
 - **Days off:** mark a holiday or leave with a reason. The day loses its target and the
   report explains the gap.
 - **Projects and clients:** put hours in a project, and give a client one or more projects.
@@ -38,9 +38,14 @@ answers requests from that machine.
   labels. My work lists what is assigned to you, and any task can start the timer.
 - **Report:** pick a date range and a client or project, then download it as CSV or save it as
   PDF.
-- **Team:** invite people with a link. Members see only their own hours.
-- **Claude Code skill:** log time, mark days off, or draft entries from git commits by asking
-  Claude. It signs in with an API token from Settings.
+- **Comments and Inbox:** talk about a task on the task, mention people with `@`, and see its
+  history. The Inbox collects mentions, comments and changes to your tasks.
+- **Daily limits:** agree on hours per person and client. Going over is shown, and the timer keeps
+  running.
+- **Team:** invite people with a link. Members see only their own hours; the owner sees who worked
+  on what in each project.
+- **Claude Code skill:** create and split tasks, move them, log time, or draft entries from git
+  commits by asking Claude.
 - **Light and dark themes**, following the system by default.
 
 | Calendar | Report |
@@ -86,6 +91,32 @@ docker compose up -d --no-deps app
 ```
 
 Invite people from the **Team** page. Jejak doesn't send email, so you send the link yourself.
+
+## Use it from Claude Code
+
+1. In Jejak, open **Settings**, choose **Create token** and name it "Claude". Others see that name
+   next to the changes it makes.
+2. Copy the token and save it:
+
+   ```sh
+   mkdir -p ~/.config/jejak && (umask 077; pbpaste > ~/.config/jejak/token)
+   ```
+
+3. If Jejak runs on another machine, save its address too:
+
+   ```sh
+   echo https://jejak.example.com > ~/.config/jejak/url
+   ```
+
+4. To use it from any folder, link the skill. Run this in the Jejak folder:
+
+   ```sh
+   mkdir -p ~/.claude/skills && ln -s "$PWD/.claude/skills/jejak" ~/.claude/skills/jejak
+   ```
+
+Then ask, for example, "split SHOP-12 into subtasks", "start on SHOP-12" or "fill my timesheet from
+today's commits". Claude shows you the change first when it is about hours, several tasks or
+deleting.
 
 ## Update
 
@@ -168,4 +199,4 @@ pnpm build
 - [API reference](docs/API.md) for scripts and Claude
 - [Overview](docs/plans/overview.md), [roadmap](docs/plans/roadmap.md), and specs in
   [`docs/plans`](docs/plans)
-- [`log-time` skill](.claude/skills/log-time/SKILL.md) for Claude Code
+- [`jejak` skill](.claude/skills/jejak/SKILL.md) for Claude Code

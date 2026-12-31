@@ -1,16 +1,20 @@
 import { dayOffParamSchema, markDayOffSchema } from "@jejak/shared/days-off";
-import { dateRangeSchema } from "@jejak/shared/entries";
+import { daysOffQuerySchema } from "@jejak/shared/entries";
 import { Hono } from "hono";
 
 import { zValidate } from "../lib/validate";
 import { listDaysOff, markDayOff, removeDayOff } from "../services/days-off";
+import { readablePerson } from "../services/people";
 import type { AppEnv, RouteDeps } from "../types";
 
 export function dayOffRoutes({ db, now }: RouteDeps) {
   return new Hono<AppEnv>()
-    .get("/", zValidate("query", dateRangeSchema), async (c) =>
-      c.json(await listDaysOff(db, c.get("userId"), c.req.valid("query"))),
-    )
+    .get("/", zValidate("query", daysOffQuerySchema), async (c) => {
+      const { person, ...range } = c.req.valid("query");
+      const viewer = { userId: c.get("userId"), role: c.get("role") };
+
+      return c.json(await listDaysOff(db, await readablePerson(db, viewer, person), range));
+    })
     .put(
       "/:date",
       zValidate("param", dayOffParamSchema),

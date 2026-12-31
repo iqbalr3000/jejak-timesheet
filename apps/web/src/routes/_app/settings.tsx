@@ -4,8 +4,10 @@ import { type FormEvent, useState } from "react";
 
 import { AccountSection } from "@/components/account-section";
 import { ApiTokensSection } from "@/components/api-tokens-section";
+import { useHasClients } from "@/components/client-usage";
 import { FieldError } from "@/components/field-error";
 import { CheckIcon } from "@/components/icons";
+import { OwnLimits } from "@/components/own-limits";
 import { SheetPage } from "@/components/sheet-page";
 import { fieldErrors } from "@/lib/api";
 import { useProjects } from "@/lib/project-queries";
@@ -60,6 +62,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
   const [timezone, setTimezone] = useState(settings.timezone);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const hasNoProjects = useProjects().data?.length === 0;
+  const hasClients = useHasClients();
   const save = useUpdateSettings();
   const saveTheme = useUpdateSettings();
   const timeZones = commonTimeZones.includes(settings.timezone)
@@ -137,25 +140,28 @@ function SettingsForm({ settings }: { settings: Settings }) {
           <FieldError id="settings-client-error" message={errors.client} />
         </div>
       )}
-      <div>
-        <label htmlFor="settings-target" className="label">
-          Daily target (hours)
-        </label>
-        <input
-          id="settings-target"
-          type="number"
-          inputMode="decimal"
-          min="0.5"
-          max="24"
-          step="0.25"
-          className="field max-w-40"
-          value={targetHours}
-          onChange={(event) => setTargetHours(event.target.value)}
-          aria-invalid={Boolean(errors.dailyTargetMinutes)}
-          aria-describedby={errors.dailyTargetMinutes ? "settings-target-error" : undefined}
-        />
-        <FieldError id="settings-target-error" message={errors.dailyTargetMinutes} />
-      </div>
+      {hasClients === true && <OwnLimits settings={settings} />}
+      {hasClients === false && (
+        <div>
+          <label htmlFor="settings-target" className="label">
+            Daily target (hours)
+          </label>
+          <input
+            id="settings-target"
+            type="number"
+            inputMode="decimal"
+            min="0.5"
+            max="24"
+            step="0.25"
+            className="field max-w-40"
+            value={targetHours}
+            onChange={(event) => setTargetHours(event.target.value)}
+            aria-invalid={Boolean(errors.dailyTargetMinutes)}
+            aria-describedby={errors.dailyTargetMinutes ? "settings-target-error" : undefined}
+          />
+          <FieldError id="settings-target-error" message={errors.dailyTargetMinutes} />
+        </div>
+      )}
       <fieldset aria-describedby={errors.workDays ? "settings-days-error" : undefined}>
         <legend className="label">Work days</legend>
         <div className="flex flex-wrap gap-1.5">
@@ -172,7 +178,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
           ))}
         </div>
         <p className="mt-1 text-sm text-muted">
-          Days off have no target; hours on them still count.
+          Other days have no {hasClients ? "limits" : "target"}; hours on them still count.
         </p>
         <FieldError id="settings-days-error" message={errors.workDays} />
       </fieldset>

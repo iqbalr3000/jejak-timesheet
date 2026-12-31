@@ -90,18 +90,3 @@ export function isForgottenTimer(startedAt: Date, now: Date, timeZone: string): 
 
   return localDate(startedAt, timeZone) !== localDate(now, timeZone);
 }
-
-export function minutesByDay(
-  entries: TimedEntry[],
-  timeZone: string,
-  now: Date,
-): Map<string, number> {
-  const totals = new Map<string, number>();
-
-  for (const entry of entries) {
-    const day = localDate(entry.startedAt, timeZone);
-    totals.set(day, (totals.get(day) ?? 0) + entryMinutes(entry, now));
-  }
-
-  return totals;
-}

@@ -4,7 +4,7 @@ import { createMiddleware } from "hono/factory";
 import type { AppEnv } from "../types";
 
 export const browserSessionOnly = createMiddleware<AppEnv>(async (c, next) => {
-  if (c.get("usesApiToken")) {
+  if (c.get("via") !== null) {
     throw new AppError("forbidden", 403, "API tokens can't do this; sign in to Jejak instead");
   }
 

@@ -24,12 +24,13 @@ type Props = {
   title?: string;
   trigger: ReactNode;
   className: string;
+  width?: number;
   children: ReactNode;
 };
 
-function placeNextTo(menu: HTMLElement, trigger: DOMRect): void {
+function placeNextTo(menu: HTMLElement, trigger: DOMRect, width: number): void {
   const opensUp = trigger.bottom > window.innerHeight * 0.6;
-  const rightmost = window.innerWidth - MENU_WIDTH - SCREEN_MARGIN;
+  const rightmost = window.innerWidth - width - SCREEN_MARGIN;
   const space = opensUp ? trigger.top : window.innerHeight - trigger.bottom;
 
   menu.style.left = `${Math.max(SCREEN_MARGIN, Math.min(rightmost, trigger.left))}px`;
@@ -38,7 +39,7 @@ function placeNextTo(menu: HTMLElement, trigger: DOMRect): void {
   menu.style.maxHeight = `${space - GAP - SCREEN_MARGIN}px`;
 }
 
-export function Menu({ label, title, trigger, className, children }: Props) {
+export function Menu({ label, title, trigger, className, width = MENU_WIDTH, children }: Props) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -46,7 +47,7 @@ export function Menu({ label, title, trigger, className, children }: Props) {
 
   const prepare = (event: ToggleEvent<HTMLDivElement>) => {
     if (event.newState === "open" && button.current) {
-      placeNextTo(event.currentTarget, button.current.getBoundingClientRect());
+      placeNextTo(event.currentTarget, button.current.getBoundingClientRect(), width);
       flushSync(() => setIsOpen(true));
     }
   };
@@ -94,7 +95,7 @@ export function Menu({ label, title, trigger, className, children }: Props) {
         onBeforeToggle={prepare}
         onToggle={settle}
         onKeyDown={moveFocus}
-        style={{ width: MENU_WIDTH }}
+        style={{ width: `min(${width}px, calc(100vw - ${2 * SCREEN_MARGIN}px))` }}
         className="fixed inset-auto m-0 overflow-y-auto rounded-card border border-line bg-bg p-1.5 text-left text-base font-normal whitespace-normal text-ink shadow-xl"
       >
         {isOpen && (
@@ -112,7 +113,7 @@ export function useCloseMenu(): () => void {
 type ItemProps = {
   onSelect: () => void;
   icon?: ReactNode;
-  hint?: string;
+  hint?: ReactNode;
   isChosen?: boolean;
   isDanger?: boolean;
   staysOpen?: boolean;

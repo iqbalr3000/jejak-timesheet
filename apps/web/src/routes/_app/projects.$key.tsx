@@ -1,11 +1,13 @@
 import type { Project } from "@jejak/shared/projects";
 import { HIGHEST_PRIORITY } from "@jejak/shared/tasks";
+import { isDateString } from "@jejak/shared/time";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { AlertBox } from "@/components/alert-box";
 import { NewTaskButton } from "@/components/new-task-button";
 import { ProjectDot } from "@/components/project-label";
+import { ProjectTime } from "@/components/project-time";
 import { SheetPage } from "@/components/sheet-page";
 import { TaskBoard, TaskList } from "@/components/task-board";
 import { usePeople } from "@/lib/account-queries";
@@ -22,9 +24,14 @@ import {
 } from "@/lib/tasks";
 
 const optionalText = z.string().optional().catch(undefined);
+const optionalDate = z.string().refine(isDateString).optional().catch(undefined);
 
 const searchSchema = z.object({
-  view: z.literal("list").optional().catch(undefined),
+  view: z.enum(["list", "time"]).optional().catch(undefined),
+  range: z.enum(["today", "week", "month", "custom"]).optional().catch(undefined),
+  from: optionalDate,
+  to: optionalDate,
+  person: optionalText,
   assignee: optionalText,
   label: optionalText,
   priority: z.int().min(1).max(HIGHEST_PRIORITY).optional().catch(undefined),
@@ -66,6 +73,7 @@ function ProjectTasks({ project, projects }: { project: Project; projects: Proje
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const isList = search.view === "list";
+  const isTime = search.view === "time";
   const isArchived = project.archivedAt !== null;
   const setSearch = (patch: Partial<typeof search>) =>
     void navigate({ search: (current) => ({ ...current, ...patch }), replace: true });
@@ -85,6 +93,7 @@ function ProjectTasks({ project, projects }: { project: Project; projects: Proje
           {[
             { label: "Board", view: undefined },
             { label: "List", view: "list" as const },
+            { label: "Time", view: "time" as const },
           ].map(({ label, view }) => (
             <Link
               key={label}
@@ -100,16 +109,24 @@ function ProjectTasks({ project, projects }: { project: Project; projects: Proje
         </nav>
       }
       actions={!isArchived && <NewTaskButton projectId={project.id} />}
-      toolbar={<Filters filters={search} onChange={setSearch} />}
+      toolbar={!isTime && <Filters filters={search} onChange={setSearch} />}
     >
-      <Tasks
-        project={project}
-        isList={isList}
-        onClearFilters={() =>
-          setSearch({ assignee: undefined, label: undefined, priority: undefined })
-        }
-        onShowAllDone={() => setSearch({ done: "all" })}
-      />
+      {isTime ? (
+        <ProjectTime
+          project={project}
+          search={search}
+          onSearch={({ range, from, to, person }) => setSearch({ range, from, to, person })}
+        />
+      ) : (
+        <Tasks
+          project={project}
+          isList={isList}
+          onClearFilters={() =>
+            setSearch({ assignee: undefined, label: undefined, priority: undefined })
+          }
+          onShowAllDone={() => setSearch({ done: "all" })}
+        />
+      )}
     </SheetPage>
   );
 }

@@ -11,8 +11,9 @@ Scripts send a personal token, created in Settings (`POST /tokens`), with every 
 curl -H "Authorization: Bearer $JEJAK_TOKEN" http://localhost:3100/api/me
 ```
 
-A token acts as the person who created it and reaches only their hours. It can't call
-`/auth/logout`, `/team` or `/tokens` (`403`). The examples below leave the header out.
+A token acts as the person who created it, with their rights to tasks and hours. It can't call
+`/auth/logout`, `/team` or `/tokens`, or change daily limits (`403`). The examples below leave the
+header out.
 
 The browser uses the `jejak_session` cookie, set by setup, login and accepting an invite. It
 lasts 30 days and is extended by use. When a request has a Bearer token, the cookie is ignored.
@@ -66,11 +67,11 @@ site, gets `404`.
 ## Entry shape
 
 ```json
-{ "id": "d5e1d604-6fe2-48a6-b798-6ba3459cb4c8", "title": "Fix retry", "ticket": "BSK-412", "note": "Idempotency key", "projectId": "0c4f7a52-3f0e-4a57-9d0a-6b1f6a0e7c21", "taskId": "9a4e0f35-51cf-4a0e-8a55-1f0f5b9f2f10", "taskKey": "SHOP-12", "startedAt": "2026-12-16T02:15:00.000Z", "endedAt": "2026-12-16T03:40:00.000Z" }
+{ "id": "d5e1d604-6fe2-48a6-b798-6ba3459cb4c8", "userId": "3b0c5d5e-0f4e-4c39-9f0b-2f6f7a1f4e11", "title": "Fix retry", "ticket": "BSK-412", "note": "Idempotency key", "projectId": "0c4f7a52-3f0e-4a57-9d0a-6b1f6a0e7c21", "taskId": "9a4e0f35-51cf-4a0e-8a55-1f0f5b9f2f10", "taskKey": "SHOP-12", "startedAt": "2026-12-16T02:15:00.000Z", "endedAt": "2026-12-16T03:40:00.000Z" }
 ```
 
-`endedAt` is `null` while the timer runs. `projectId` is `null` without a project, and `taskId` and
-`taskKey` are `null` without a task.
+`userId` is the person who tracked it. `endedAt` is `null` while the timer runs. `projectId` is
+`null` without a project, and `taskId` and `taskKey` are `null` without a task.
 
 ## Endpoints
 
@@ -161,14 +162,33 @@ A link is shown once. A new link for the same person cancels the unused one befo
 Deactivating someone ends their sessions, stops their running timer and cancels their reset
 link. Their tokens stop working until the account is reactivated. Their hours stay.
 
+### Daily limits
+
+```sh
+curl http://localhost:3100/api/limits
+# 200 [{"userId":"…","clientId":"…","validFrom":"2026-12-16","dailyMinutes":240}]
+
+curl -b cookies.txt -X PUT -H 'content-type: application/json' \
+  -d '{"dailyMinutes":240}' http://localhost:3100/api/people/<id>/limits/<clientId>
+# 200 the limit, valid from today · 400 · 403 · 404
+
+curl -b cookies.txt -X DELETE http://localhost:3100/api/people/<id>/limits/<clientId>
+# 204, from today on · 403 · 404
+```
+
+How many minutes a day one person works for one client; all of that client's projects count. A
+member sees their own limits, the owner everyone's. Only the owner changes them, with a browser
+session. `dailyMinutes` is 30–1440. The list holds the history: on a given date, the latest
+`validFrom` up to that date applies, and `null` means no limit from then on.
+
 ### Tokens
 
 Your own tokens, with a browser session.
 
 ```sh
 curl -b cookies.txt -X POST -H 'content-type: application/json' \
-  -d '{"name":"log-time"}' http://localhost:3100/api/tokens
-# 201 {"id":"…","name":"log-time","createdAt":"…","lastUsedAt":null,"token":"…"}; shown once
+  -d '{"name":"Claude"}' http://localhost:3100/api/tokens
+# 201 {"id":"…","name":"Claude","createdAt":"…","lastUsedAt":null,"token":"…"}; shown once
 
 curl -b cookies.txt http://localhost:3100/api/tokens
 # 200 the same without token
@@ -291,6 +311,40 @@ with it, and the hours stay without the link.
 - `done=recent` returns tasks finished in the last 14 days, `done=all` up to 500.
   `hiddenDoneCount` is how many were left out.
 
+### Comments and history
+
+```sh
+curl http://localhost:3100/api/tasks/SHOP-12/events
+# 200 {"events":[{"id":41,"actorId":"…","via":null,"kind":"status","body":null,"from":"todo","to":"in_review","createdAt":"…"}],"hasMore":false} · 404
+
+curl -X POST -H 'content-type: application/json' \
+  -d '{"body":"@Nadya Putri can you check this?"}' http://localhost:3100/api/tasks/SHOP-12/comments
+# 201 {"event":{…},"notified":["<person id>"]} · 404
+```
+
+Everyone reads and comments on every task. `events` holds the newest 50, oldest first;
+`?before=<id of the first one>` returns the ones before them.
+
+- `kind` is `comment`, `created`, `subtasks`, `status`, `assignee` or `due_date`. `from` and `to` are
+  statuses, person ids or dates; for `subtasks`, `to` is how many were added.
+- `via` is the name of the token a change was made with, or `null` for the browser.
+- A comment is 1–5000 characters and can't be changed. `@` and a person's full name mentions them.
+- A change that the same person takes back within a minute is removed again.
+
+### Inbox
+
+```sh
+curl http://localhost:3100/api/inbox
+# 200 {"items":[{…event,"reason":"mention","isRead":false,"task":{"id":"…","key":"SHOP-12","title":"Login"}}],"unreadCount":1,"hasMore":false}
+
+curl -X POST -H 'content-type: application/json' -d '{"ids":[41]}' http://localhost:3100/api/inbox/read
+# 204; {"upTo":41} marks that one and everything older
+```
+
+Your own, newest first, 50 at a time with `?before=<id of the last one>`. `reason` is `mention`,
+`comment`, `change` or `assigned`. Mentioned people are told, and so are the task's assignee and
+creator; never the person who did it. Up to 100 ids per request.
+
 ### Search
 
 ```sh
@@ -308,6 +362,9 @@ projects and tasks to pick from, open tasks first.
 curl 'http://localhost:3100/api/entries?from=2026-12-16&to=2026-12-16'
 # 200 [Entry, …] ordered by start, running entry included
 
+curl 'http://localhost:3100/api/entries?from=2026-12-16&to=2026-12-16&person=all'
+# 200 everyone's · 403 for a member
+
 curl -X POST -H 'content-type: application/json' \
   -d '{"title":"Fix retry","ticket":"BSK-412","note":"Idempotency key","startedAt":"2026-12-16T09:15:00+07:00","endedAt":"2026-12-16T10:40:00+07:00"}' \
   http://localhost:3100/api/entries
@@ -320,6 +377,10 @@ curl -X PATCH -H 'content-type: application/json' \
 curl -X DELETE http://localhost:3100/api/entries/<id>
 # 204 · 404
 ```
+
+Without `person` you get your own. The owner can ask for one person's id or `all`, here and on the
+CSV report; `/days-off` takes an id. An entry belongs to the day it starts in the timezone of the
+person who tracked it. Changing entries is only possible for your own.
 
 `POST /entries` needs both `startedAt` and `endedAt`; running entries come only from the
 timer. `PATCH` takes any of `title`, `ticket`, `note`, `projectId`, `taskId`, `startedAt`, `endedAt`;
@@ -388,10 +449,11 @@ Distinct title and ticket pairs, most recently used first, at most 20.
 
 ```sh
 curl 'http://localhost:3100/api/days?from=2026-12-01&to=2026-12-31'
-# 200 [{"date":"2026-12-16","minutes":100}]
+# 200 [{"date":"2026-12-16","minutes":100,"clients":[{"clientId":"…","minutes":85},{"clientId":null,"minutes":15}]}]
 ```
 
-Only days with entries. The running entry counts up to now.
+Only days with entries. The running entry counts up to now. `clients` splits the total;
+`clientId` is `null` for hours without a client.
 
 ### Days off
 
@@ -423,7 +485,8 @@ Date,Start,End,Ticket,Task,Notes,Duration,Minutes
 2026-12-16,09:15,10:40,BSK-412,Fix retry,"Idempotency key, tests",1:25,85
 ```
 
-A `Project` column is added at the end when the entries belong to several projects.
+A `Project` column is added at the end when the entries belong to several projects, and a `Person`
+column with `person=all`.
 
 Finished entries only (no rows for days off), in the user's timezone. Text starting with `=`, `+`, `-` or `@` gets a
 leading `'` so spreadsheets don't run it as a formula.

@@ -1,3 +1,4 @@
+import { beforeQuerySchema, createCommentSchema, markReadSchema } from "@jejak/shared/task-events";
 import {
   createSubtasksSchema,
   createTaskSchema,
@@ -12,6 +13,7 @@ import { Hono } from "hono";
 import { idParam, taskRefParam } from "../lib/id-param";
 import { zValidate } from "../lib/validate";
 import { searchEverything, searchOpenTasks } from "../services/search";
+import { addComment, getInbox, listTaskEvents, markRead } from "../services/task-events";
 import {
   createSubtasks,
   createTask,
@@ -52,7 +54,7 @@ export function taskRoutes({ db, now }: RouteDeps) {
     })
     .get("/labels", async (c) => c.json(await listLabels(db)))
     .post("/undo-status", zValidate("json", undoStatusSchema), async (c) => {
-      await undoStatusChanges(db, c.get("userId"), c.req.valid("json"), now());
+      await undoStatusChanges(db, c.var, c.req.valid("json"), now());
       return c.body(null, 204);
     })
     .get("/:id", taskRef, async (c) =>
@@ -62,14 +64,23 @@ export function taskRoutes({ db, now }: RouteDeps) {
       c.json(await patchTask(db, c.var, c.req.valid("param").id, c.req.valid("json"), now())),
     )
     .delete("/:id", taskRef, async (c) => {
-      await deleteTask(db, c.var, c.req.valid("param").id);
+      await deleteTask(db, c.var, c.req.valid("param").id, now());
       return c.body(null, 204);
     })
+    .get("/:id/events", taskRef, zValidate("query", beforeQuerySchema), async (c) =>
+      c.json(await listTaskEvents(db, c.req.valid("param").id, c.req.valid("query").before)),
+    )
+    .post("/:id/comments", taskRef, zValidate("json", createCommentSchema), async (c) =>
+      c.json(
+        await addComment(db, c.var, c.req.valid("param").id, c.req.valid("json").body, now()),
+        201,
+      ),
+    )
     .post("/:id/subtasks", taskRef, zValidate("json", createSubtasksSchema), async (c) =>
       c.json(
         await createSubtasks(
           db,
-          c.get("userId"),
+          c.var,
           c.req.valid("param").id,
           c.req.valid("json").subtasks,
           now(),
@@ -77,6 +88,17 @@ export function taskRoutes({ db, now }: RouteDeps) {
         201,
       ),
     );
+}
+
+export function inboxRoutes({ db, now }: RouteDeps) {
+  return new Hono<AppEnv>()
+    .get("/", zValidate("query", beforeQuerySchema), async (c) =>
+      c.json(await getInbox(db, c.get("userId"), c.req.valid("query").before)),
+    )
+    .post("/read", zValidate("json", markReadSchema), async (c) => {
+      await markRead(db, c.get("userId"), c.req.valid("json"), now());
+      return c.body(null, 204);
+    });
 }
 
 export function searchRoutes({ db, now }: RouteDeps) {

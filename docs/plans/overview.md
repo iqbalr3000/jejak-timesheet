@@ -30,8 +30,9 @@ team, one install per team (milestones 6–12 in the roadmap).
   - `spec-projects.md`: projects and clients, report per client or project
   - `spec-tasks.md`: tasks, subtasks, board, list, My work, search, timer from a task
   - `spec-limits.md`: daily limits per person and client, Time tab, hours and reports per person
-  - `spec-task-manager.md`: the direction behind these steps, and notes for the later ones:
-    comments and Inbox, wider Claude input
+  - `spec-comments.md`: comments, task history and Inbox
+  - `spec-claude.md`: the `jejak` skill, which replaces `log-time`
+  - `spec-task-manager.md`: the direction behind these steps
 - Status and log: `docs/plans/roadmap.md`
 - Prototype for the task manager, chosen on 2026-12-31:
   https://claude.ai/artifact/3FW3F1mq4gBw53arVmQFpc

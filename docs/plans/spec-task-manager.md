@@ -8,8 +8,8 @@ related: [overview.md, roadmap.md, spec-auth.md, spec-projects.md, spec-tasks.md
 
 Notes from the prototype rounds on 2026-12-31, and the direction behind the task manager steps.
 Projects and clients are specced in `spec-projects.md`, tasks in `spec-tasks.md`, and limits and the
-Time tab in `spec-limits.md`; those specs win where they differ from this file. What is still only
-here: comments and Inbox, and Claude input. Each gets its own spec before it is built.
+Time tab in `spec-limits.md`, comments and Inbox in `spec-comments.md`, and Claude input in
+`spec-claude.md`; those specs win where they differ from this file.
 
 Prototype the user chose: https://claude.ai/artifact/3FW3F1mq4gBw53arVmQFpc
 
@@ -154,6 +154,7 @@ Each has a proposal. None is confirmed yet, and none holds up projects or tasks.
 
 ## Next steps
 
-Specs still to write, each before its step: comments and Inbox, Claude input.
+Every step has its own spec now. The open questions above that a spec answers are marked there as
+chosen.
 
 Not checked: the prototype in Safari, Firefox, on a real phone, or with a screen reader.

@@ -5,12 +5,14 @@ import {
   projects,
   type Transaction,
   tasks,
+  users,
 } from "@jejak/db";
 import {
   type CreateEntryInput,
   type DateRange,
   type Entry,
   type EntryFilter,
+  EVERYONE,
   NO_PROJECT,
   type PatchEntryInput,
   type TimerStartInput,
@@ -21,7 +23,22 @@ import { AppError } from "@jejak/shared/errors";
 import { taskKey } from "@jejak/shared/task-ref";
 import { startTask } from "@jejak/shared/task-status";
 import { addDays } from "@jejak/shared/time";
-import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lt, max, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  max,
+  ne,
+  sql,
+} from "drizzle-orm";
 
 import { escapeLike } from "../lib/escape-like";
 import {
@@ -30,7 +47,9 @@ import {
   PG_EXCLUSION_VIOLATION,
   PG_UNIQUE_VIOLATION,
 } from "../lib/pg-error";
+import type { Actor } from "../types";
 import { assertProjectAcceptsTime } from "./projects";
+import { recordEvents, statusEvents } from "./task-events";
 import {
   anyOf,
   type EntrySource,
@@ -67,6 +86,7 @@ export async function toEntries(db: Database, rows: EntryRow[]): Promise<Entry[]
 
   return rows.map((row) => ({
     id: row.id,
+    userId: row.userId,
     title: row.title,
     ticket: row.ticket,
     note: row.note,
@@ -88,8 +108,8 @@ export async function toEntry(db: Database, row: EntryRow): Promise<Entry> {
   return entry;
 }
 
-function localMidnight(date: string, timeZone: string) {
-  return sql`(${date}::timestamp at time zone ${timeZone})`;
+function localMidnight(date: string) {
+  return sql`(${date}::timestamp at time zone ${users.timezone})`;
 }
 
 function matchesFilter(db: Database, { project, client }: EntryFilter) {
@@ -115,22 +135,22 @@ function matchesFilter(db: Database, { project, client }: EntryFilter) {
 
 export async function listEntryRows(
   db: Database,
-  userId: string,
-  timeZone: string,
+  person: string,
   range: DateRange & EntryFilter,
 ): Promise<EntryRow[]> {
   return db
-    .select()
+    .select(getTableColumns(entries))
     .from(entries)
+    .innerJoin(users, eq(users.id, entries.userId))
     .where(
       and(
-        eq(entries.userId, userId),
-        gte(entries.startedAt, localMidnight(range.from, timeZone)),
-        lt(entries.startedAt, localMidnight(addDays(range.to, 1), timeZone)),
+        person === EVERYONE ? undefined : eq(users.id, person),
+        gte(entries.startedAt, localMidnight(range.from)),
+        lt(entries.startedAt, localMidnight(addDays(range.to, 1))),
         matchesFilter(db, range),
       ),
     )
-    .orderBy(asc(entries.startedAt));
+    .orderBy(asc(entries.startedAt), asc(entries.id));
 }
 
 async function findConflict(
@@ -392,10 +412,11 @@ export async function deleteUnstartedTimer(
 
 export async function startTimer(
   db: Database,
-  userId: string,
+  actor: Actor,
   input: TimerStartInput,
   now: Date,
 ): Promise<TimerStartResponse> {
+  const { userId } = actor;
   const startNew = () =>
     db.transaction(async (tx) => {
       await lockActiveUser(tx, userId);
@@ -425,6 +446,7 @@ export async function startTimer(
 
       const changed = family ? startTask(family) : [];
       await saveStatusChanges(tx, changed, now);
+      await recordEvents(tx, actor, statusEvents(changed), now);
 
       return { stopped, started, changed };
     });

@@ -1,6 +1,7 @@
 import { createInviteSchema, type InviteLink, type Person } from "@jejak/shared/auth";
+import { EVERYONE } from "@jejak/shared/entries";
 import type { Settings } from "@jejak/shared/settings";
-import { localDate } from "@jejak/shared/time";
+import { formatDuration, localDate } from "@jejak/shared/time";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 
@@ -10,6 +11,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FormField } from "@/components/form-field";
 import { PlusIcon } from "@/components/icons";
 import { Modal } from "@/components/modal";
+import { PersonLimits, type PersonLimitsProps } from "@/components/person-limits";
 import { SecretValue } from "@/components/secret-value";
 import { SheetPage } from "@/components/sheet-page";
 import { useToast } from "@/components/toast";
@@ -22,8 +24,13 @@ import {
   useSetPersonActive,
 } from "@/lib/account-queries";
 import { errorMessage } from "@/lib/api";
-import { shortDate } from "@/lib/dates";
-import { useSettings } from "@/lib/queries";
+import { shortDate, todayIn } from "@/lib/dates";
+import { totalMinutes } from "@/lib/day-total";
+import { useNow } from "@/lib/hooks";
+import { useLimits } from "@/lib/limit-queries";
+import { useProjects } from "@/lib/project-queries";
+import { useEntries, useSettings } from "@/lib/queries";
+import { entriesThisWeek, weekOfEveryone } from "@/lib/team-week";
 import { schemaErrors } from "@/lib/validation";
 
 export const Route = createFileRoute("/_app/team")({
@@ -66,7 +73,7 @@ function Team({ settings }: { settings: Settings }) {
         </button>
       }
     >
-      <PeopleList ownId={settings.id} />
+      <PeopleList ownId={settings.id} timeZone={settings.timezone} />
       <PendingInvites timeZone={settings.timezone} />
       <Modal titleId={INVITE_TITLE_ID} isOpen={isInviting} onClose={() => setIsInviting(false)}>
         <InviteForm onDone={() => setIsInviting(false)} />
@@ -75,8 +82,30 @@ function Team({ settings }: { settings: Settings }) {
   );
 }
 
-function PeopleList({ ownId }: { ownId: string }) {
+type TeamHours = PickedHours & { now: Date };
+type PickedHours = Pick<PersonLimitsProps, "projects" | "limits" | "entries">;
+
+function useTeamHours(timeZone: string): { data?: TeamHours; error: Error | null } {
+  const now = useNow(30_000);
+  const projects = useProjects();
+  const limits = useLimits();
+  const entries = useEntries(weekOfEveryone(todayIn(timeZone, now)), {}, EVERYONE);
+  const isLoaded = projects.data && limits.data && entries.data;
+
+  return {
+    data: isLoaded && {
+      projects: projects.data,
+      limits: limits.data,
+      entries: entries.data,
+      now,
+    },
+    error: projects.error ?? limits.error ?? entries.error,
+  };
+}
+
+function PeopleList({ ownId, timeZone }: { ownId: string; timeZone: string }) {
   const people = usePeople();
+  const hours = useTeamHours(timeZone);
   const [deactivating, setDeactivating] = useState<Person | null>(null);
   const [reset, setReset] = useState<{ person: Person; link: InviteLink } | null>(null);
 
@@ -90,12 +119,20 @@ function PeopleList({ ownId }: { ownId: string }) {
 
   return (
     <>
+      {hours.error && <AlertBox>{errorMessage(hours.error)}</AlertBox>}
+      {hours.data && (
+        <p className="mb-3 text-muted">
+          A daily limit belongs to one person and one client. Only time on that client's projects
+          counts toward it. Going over is shown, and the timer keeps running.
+        </p>
+      )}
       <ul className="border-t border-line">
         {people.data.map((person) => (
           <PersonRow
             key={person.id}
             person={person}
             isSelf={person.id === ownId}
+            hours={hours.data}
             onDeactivate={() => setDeactivating(person)}
             onResetLink={(link) => setReset({ person, link })}
           />
@@ -123,14 +160,20 @@ function PeopleList({ ownId }: { ownId: string }) {
 function PersonRow({
   person,
   isSelf,
+  hours,
   onDeactivate,
   onResetLink,
 }: {
   person: Person;
   isSelf: boolean;
+  hours: TeamHours | undefined;
   onDeactivate: () => void;
   onResetLink: (link: InviteLink) => void;
 }) {
+  const timeZone = person.timezone ?? "UTC";
+  const weekMinutes =
+    hours &&
+    totalMinutes(entriesThisWeek(hours.entries, { id: person.id, timeZone }, hours.now), hours.now);
   const createReset = useCreateResetLink();
   const setActive = useSetPersonActive();
   const toast = useToast();
@@ -163,7 +206,10 @@ function PersonRow({
         </p>
         <p className="text-sm text-muted wrap-anywhere">{person.email}</p>
       </div>
-      <div className="-ml-4 flex flex-wrap gap-1 sm:ml-0">
+      {weekMinutes !== undefined && (
+        <p className="text-muted tabular-nums">{formatDuration(weekMinutes)} this week</p>
+      )}
+      <div className="-ml-4 flex flex-wrap gap-1 max-sm:w-full sm:ml-0">
         {person.isActive ? (
           <>
             <button
@@ -198,6 +244,17 @@ function PersonRow({
           </button>
         )}
       </div>
+      {hours && person.isActive && hours.projects.some(({ client }) => client !== null) && (
+        <PersonLimits
+          personId={person.id}
+          personName={name}
+          timeZone={timeZone}
+          projects={hours.projects}
+          limits={hours.limits}
+          entries={hours.entries}
+          now={hours.now}
+        />
+      )}
     </li>
   );
 }

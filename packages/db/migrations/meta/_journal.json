@@ -36,6 +36,20 @@
       "when": 1798725855885,
       "tag": "0004_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798732320784,
+      "tag": "0005_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798733089788,
+      "tag": "0006_comments",
+      "breakpoints": true
     }
   ]
 }

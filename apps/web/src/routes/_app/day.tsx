@@ -4,6 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 
+import { DayClients, useHasClients } from "@/components/client-usage";
 import { DayOffControl } from "@/components/day-off-control";
 import { type DialogMode, EntryDialog } from "@/components/entry-dialog";
 import { EntryList } from "@/components/entry-list";
@@ -53,6 +54,7 @@ function DayView({ settings }: { settings: Settings }) {
   const isWeeklyWorkDay = isWorkDay(date, settings.workDays);
   const navigate = useNavigate({ from: "/day" });
   const [dialog, setDialog] = useState<DialogMode | null>(null);
+  const hasClients = useHasClients();
   const list = entries.data ?? [];
   const tracked = totalMinutes(list, now);
   const goTo = (target: string) =>
@@ -92,16 +94,19 @@ function DayView({ settings }: { settings: Settings }) {
           </h2>
           <p className="text-muted">
             {isToday ? `${longDate(date)} ${date.slice(0, 4)}` : date.slice(0, 4)}
+            {hasClients && dayOff && `, day off${dayOff.reason ? `: ${dayOff.reason}` : ""}`}
           </p>
         </div>
-        {daysOff.data ? (
+        {hasClients !== false && <DayClients settings={settings} date={date} now={now} />}
+        {hasClients === false && daysOff.data && (
           <DayProgress
             tracked={tracked}
             target={settings.dailyTargetMinutes}
             isWorkDay={isWeeklyWorkDay && !dayOff}
             dayOff={dayOff}
           />
-        ) : (
+        )}
+        {hasClients === false && !daysOff.data && (
           <p className="w-full max-w-90 min-w-55 flex-1 font-medium tabular-nums">
             {formatDuration(tracked)}
           </p>

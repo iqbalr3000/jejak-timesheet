@@ -119,9 +119,13 @@ export function monthGrid(month: string): (string | null)[] {
   return days;
 }
 
-export type RangePreset = "week" | "month" | "last" | "custom";
+export type RangePreset = "today" | "week" | "month" | "last" | "custom";
 
 export function presetRange(preset: Exclude<RangePreset, "custom">, today: string): DateRange {
+  if (preset === "today") {
+    return { from: today, to: today };
+  }
+
   if (preset === "week") {
     return { from: addDays(today, 1 - isoWeekday(today)), to: today };
   }

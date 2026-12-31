@@ -11,7 +11,7 @@ export function timerRoutes({ db, now }: RouteDeps) {
   return new Hono<AppEnv>()
     .get("/", async (c) => c.json(await getRunningEntry(db, c.get("userId"))))
     .post("/start", zValidate("json", timerStartSchema), async (c) =>
-      c.json(await startTimer(db, c.get("userId"), c.req.valid("json"), now()), 201),
+      c.json(await startTimer(db, c.var, c.req.valid("json"), now()), 201),
     )
     .post("/stop", zValidate("json", timerStopSchema), async (c) =>
       c.json(await stopTimer(db, c.get("userId"), c.req.valid("json").endedAt, now())),
@@ -20,6 +20,6 @@ export function timerRoutes({ db, now }: RouteDeps) {
       c.json(await resumeTimer(db, c.get("userId"), c.req.valid("json").entryId, now())),
     )
     .post("/undo-start", zValidate("json", undoStartSchema), async (c) =>
-      c.json(await undoTimerStart(db, c.get("userId"), c.req.valid("json"), now())),
+      c.json(await undoTimerStart(db, c.var, c.req.valid("json"), now())),
     );
 }

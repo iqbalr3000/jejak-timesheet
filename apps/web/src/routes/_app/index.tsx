@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useContext } from "react";
 
 import { AlertBox } from "@/components/alert-box";
+import { useDayUsage } from "@/components/client-usage";
 import { ForgottenTimer } from "@/components/forgotten-banner";
 import { PlusIcon } from "@/components/icons";
 import { NewProjectContext } from "@/components/new-project-context";
@@ -18,6 +19,7 @@ import { useProjects } from "@/lib/project-queries";
 import { useEntries, useSettings } from "@/lib/queries";
 import { useOwnTasks } from "@/lib/task-queries";
 import { groupByDueDate } from "@/lib/tasks";
+import { countOver } from "@/lib/usage";
 
 export const Route = createFileRoute("/_app/")({
   component: MyWorkPage,
@@ -54,13 +56,19 @@ function TrackedToday() {
   const today = useToday();
   const now = useNow(30_000);
   const entries = useEntries({ from: today, to: today }).data;
+  const over = countOver(useDayUsage(today, now) ?? []);
 
   return entries ? (
     <Link
       to="/day"
-      className="text-base font-normal tracking-normal text-muted tabular-nums hover:text-ink max-sm:hidden"
+      className="flex gap-4 text-base font-normal tracking-normal text-muted tabular-nums hover:text-ink max-sm:hidden"
     >
       {formatDuration(totalMinutes(entries, now))} today
+      {over > 0 && (
+        <span className="font-medium text-warn">
+          {over} {over === 1 ? "client" : "clients"} over the limit
+        </span>
+      )}
     </Link>
   ) : null;
 }

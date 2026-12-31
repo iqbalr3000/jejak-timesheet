@@ -1,14 +1,20 @@
 import { type Database, invites, sessions, type UserRow, users } from "@jejak/db";
 import type { Person, Role } from "@jejak/shared/auth";
+import { EVERYONE } from "@jejak/shared/entries";
 import { AppError } from "@jejak/shared/errors";
 import { and, asc, eq, isNull } from "drizzle-orm";
 
 import { deleteUnstartedTimer, stopRunningEntry } from "./entries";
 
 const publicColumns = { id: users.id, name: users.name, isActive: users.isActive };
-const ownerColumns = { ...publicColumns, email: users.email, role: users.role };
+const ownerColumns = {
+  ...publicColumns,
+  email: users.email,
+  role: users.role,
+  timezone: users.timezone,
+};
 
-type OwnerRow = Pick<UserRow, "id" | "name" | "isActive" | "email" | "role">;
+type OwnerRow = Pick<UserRow, "id" | "name" | "isActive" | "email" | "role" | "timezone">;
 
 function toOwnerView(row: OwnerRow): Person {
   return { ...row, email: row.email ?? undefined, role: row.role as Role };
@@ -22,6 +28,30 @@ export async function listPeople(db: Database, viewerRole: Role): Promise<Person
   const rows = await db.select(ownerColumns).from(users).orderBy(asc(users.createdAt));
 
   return rows.map(toOwnerView);
+}
+
+export async function readablePerson(
+  db: Database,
+  viewer: { userId: string; role: Role },
+  person: string = viewer.userId,
+): Promise<string> {
+  if (person === viewer.userId) {
+    return person;
+  }
+
+  if (viewer.role !== "owner") {
+    throw new AppError("forbidden", 403, "Only the owner sees other people's hours");
+  }
+
+  if (person !== EVERYONE) {
+    const [found] = await db.select({ id: users.id }).from(users).where(eq(users.id, person));
+
+    if (!found) {
+      throw new AppError("not_found", 404, "Person not found");
+    }
+  }
+
+  return person;
 }
 
 export async function setPersonActive(

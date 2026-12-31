@@ -23,6 +23,7 @@ import { FieldError } from "./field-error";
 import { CheckIcon, MoreIcon, PlusIcon } from "./icons";
 import { Menu, MenuItem } from "./menu";
 import { SavedField } from "./saved-field";
+import { TaskActivity } from "./task-activity";
 import { TaskRow } from "./task-items";
 import { PersonAvatar, SubtaskProgress, TaskLink, usePersonName, useToday } from "./task-parts";
 import { TaskProperties } from "./task-properties";
@@ -75,6 +76,7 @@ export function TaskView({ task, isPage }: { task: TaskDetail; isPage: boolean }
         {heading}
         <div className="border-y border-line py-2.5">{properties}</div>
         {isParent && <Subtasks task={task} />}
+        <TaskActivity task={task} />
       </div>
     );
   }
@@ -84,6 +86,7 @@ export function TaskView({ task, isPage }: { task: TaskDetail; isPage: boolean }
       <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
         {heading}
         {isParent && <Subtasks task={task} />}
+        <TaskActivity task={task} />
       </div>
       {properties}
     </div>

@@ -7,6 +7,7 @@ export type ReportSourceEntry = {
   ticket: string | null;
   note: string;
   project: string | null;
+  person?: { name: string; timeZone: string };
   startedAt: Date;
   endedAt: Date | null;
 };
@@ -20,6 +21,7 @@ export type ReportRow = {
   title: string;
   note: string;
   project: string | null;
+  person: string | null;
   minutes: number;
 };
 
@@ -34,13 +36,16 @@ export type Report = {
   workedDays: number;
   totalMinutes: number;
   coversSeveralProjects: boolean;
+  namesPeople: boolean;
 };
 
 const CSV_HEADER = ["Date", "Start", "End", "Ticket", "Task", "Notes", "Duration", "Minutes"];
 const FORMULA_PREFIX = /^[=+\-@]/;
 const NEEDS_QUOTES = /[",\r\n]/;
 
-function toRow(entry: ReportSourceEntry & { endedAt: Date }, timeZone: string): ReportRow {
+function toRow(entry: ReportSourceEntry & { endedAt: Date }, ownTimeZone: string): ReportRow {
+  const timeZone = entry.person?.timeZone ?? ownTimeZone;
+
   return {
     id: entry.id,
     date: localDate(entry.startedAt, timeZone),
@@ -50,6 +55,7 @@ function toRow(entry: ReportSourceEntry & { endedAt: Date }, timeZone: string): 
     title: entry.title,
     note: entry.note,
     project: entry.project,
+    person: entry.person?.name ?? null,
     minutes: minutesBetween(entry.startedAt, entry.endedAt),
   };
 }
@@ -58,6 +64,7 @@ export function buildReport(
   entries: ReportSourceEntry[],
   timeZone: string,
   daysOff: DayOff[] = [],
+  namesPeople = false,
 ): Report {
   const rows = entries
     .filter((entry): entry is ReportSourceEntry & { endedAt: Date } => entry.endedAt !== null)
@@ -82,6 +89,7 @@ export function buildReport(
     workedDays: sortedDays.filter((day) => day.rows.length > 0).length,
     totalMinutes: rows.reduce((sum, row) => sum + row.minutes, 0),
     coversSeveralProjects: new Set(rows.map((row) => row.project)).size > 1,
+    namesPeople,
   };
 }
 
@@ -91,8 +99,12 @@ function csvText(value: string): string {
 }
 
 export function reportToCsv(report: Report): string {
-  const { coversSeveralProjects } = report;
-  const header = coversSeveralProjects ? [...CSV_HEADER, "Project"] : CSV_HEADER;
+  const { coversSeveralProjects, namesPeople } = report;
+  const header = [
+    ...CSV_HEADER,
+    ...(coversSeveralProjects ? ["Project"] : []),
+    ...(namesPeople ? ["Person"] : []),
+  ];
   const lines = [header.join(",")];
 
   for (const day of report.days) {
@@ -108,6 +120,7 @@ export function reportToCsv(report: Report): string {
           formatClockDuration(row.minutes),
           String(row.minutes),
           ...(coversSeveralProjects ? [csvText(row.project ?? "")] : []),
+          ...(namesPeople ? [csvText(row.person ?? "")] : []),
         ].join(","),
       );
     }

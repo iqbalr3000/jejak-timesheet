@@ -8,7 +8,6 @@ import {
   tasks,
   users,
 } from "@jejak/db";
-import type { Role } from "@jejak/shared/auth";
 import type { Entry } from "@jejak/shared/entries";
 import { AppError } from "@jejak/shared/errors";
 import { taskKey } from "@jejak/shared/task-ref";
@@ -43,8 +42,10 @@ import {
   sum,
 } from "drizzle-orm";
 
+import type { Actor, Viewer } from "../types";
 import { deleteRunningEntry, resumeStoppedEntry, stopTimerOnTasks, toEntry } from "./entries";
-import { anyOf, findTask, lockFamily, saveStatusChanges } from "./task-status";
+import { forgetAddedSubtask, type NewEvent, recordEvents, statusEvents } from "./task-events";
+import { anyOf, findTask, lockFamily, saveStatusChanges, taskNotFound } from "./task-status";
 import { lockActiveUser } from "./users";
 
 const MS_PER_DAY = 86_400_000;
@@ -55,12 +56,6 @@ const MAX_LABEL_CHOICES = 200;
 const { description: _description, ...listColumns } = getTableColumns(tasks);
 
 type ListedTaskRow = Omit<TaskRow, "description">;
-
-type Viewer = { userId: string; role: Role };
-
-function taskNotFound(): AppError {
-  return new AppError("not_found", 404, "Task not found");
-}
 
 function minutesUntil(now: Date) {
   return sum(
@@ -356,6 +351,10 @@ async function insertSubtasks(
     .returning(listColumns);
 }
 
+function createdEvents(rows: Pick<TaskRow, "id">[]): NewEvent[] {
+  return rows.map(({ id }) => ({ taskId: id, kind: "created" }));
+}
+
 export async function createTask(
   db: Database,
   viewer: Viewer,
@@ -390,7 +389,8 @@ export async function createTask(
     }
 
     const from = { number: number + 1, createdBy: viewer.userId, now };
-    await insertSubtasks(tx, created, subtasks, from);
+    const inserted = await insertSubtasks(tx, created, subtasks, from);
+    await recordEvents(tx, viewer, createdEvents([created, ...inserted]), now);
 
     return created.id;
   });
@@ -400,7 +400,7 @@ export async function createTask(
 
 export async function createSubtasks(
   db: Database,
-  userId: string,
+  actor: Actor,
   parentRef: string,
   subtasks: NewSubtask[],
   now: Date,
@@ -431,10 +431,20 @@ export async function createSubtasks(
     const changes = addSubtasks(family.task);
     const inserted = await insertSubtasks(tx, family.task, subtasks, {
       number,
-      createdBy: userId,
+      createdBy: actor.userId,
       now,
     });
     await saveStatusChanges(tx, changes, now);
+    await recordEvents(
+      tx,
+      actor,
+      [
+        { taskId: family.task.id, kind: "subtasks", to: String(inserted.length) },
+        ...createdEvents(inserted),
+        ...statusEvents(changes),
+      ],
+      now,
+    );
 
     return { rows: inserted, changed: changes };
   });
@@ -451,6 +461,23 @@ function openSubtasksError(open: TaskRow[], projectKey: string): AppError {
       status: subtask.status,
     })),
   });
+}
+
+function fieldEvents(
+  task: TaskRow,
+  { assigneeId, dueDate }: Pick<PatchTaskInput, "assigneeId" | "dueDate">,
+): NewEvent[] {
+  const events: NewEvent[] = [];
+
+  if (assigneeId !== undefined && assigneeId !== task.assigneeId) {
+    events.push({ taskId: task.id, kind: "assignee", from: task.assigneeId, to: assigneeId });
+  }
+
+  if (dueDate !== undefined && dueDate !== task.dueDate) {
+    events.push({ taskId: task.id, kind: "due_date", from: task.dueDate, to: dueDate });
+  }
+
+  return events;
 }
 
 export async function patchTask(
@@ -494,6 +521,7 @@ export async function patchTask(
       .update(tasks)
       .set({ ...fields, updatedAt: now })
       .where(eq(tasks.id, task.id));
+    await recordEvents(tx, viewer, [...statusEvents(changed), ...fieldEvents(task, fields)], now);
 
     const finishedIds = changed.filter((change) => change.to === "done").map(({ id }) => id);
     const stopped: EntryRow | null =
@@ -511,29 +539,30 @@ export async function patchTask(
 
 export async function undoStatusChanges(
   db: Database,
-  userId: string,
+  actor: Actor,
   { changed, resumeEntryId }: UndoStatusInput,
   now: Date,
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    await lockActiveUser(tx, userId);
-    await putStatusesBack(tx, changed, now);
+    await lockActiveUser(tx, actor.userId);
+    await putStatusesBack(tx, actor, changed, now);
 
     if (resumeEntryId) {
-      await resumeStoppedEntry(tx, userId, resumeEntryId, now);
+      await resumeStoppedEntry(tx, actor.userId, resumeEntryId, now);
     }
   });
 }
 
 export async function undoTimerStart(
   db: Database,
-  userId: string,
+  actor: Actor,
   { startedEntryId, stoppedEntryId, changed }: UndoStartInput,
   now: Date,
 ): Promise<Entry> {
+  const { userId } = actor;
   const removed = await db.transaction(async (tx) => {
     await lockActiveUser(tx, userId);
-    await putStatusesBack(tx, changed, now);
+    await putStatusesBack(tx, actor, changed, now);
 
     const started = await deleteRunningEntry(tx, userId, startedEntryId);
 
@@ -547,7 +576,12 @@ export async function undoTimerStart(
   return toEntry(db, removed);
 }
 
-async function putStatusesBack(tx: Transaction, changed: StatusChange[], now: Date): Promise<void> {
+async function putStatusesBack(
+  tx: Transaction,
+  actor: Actor,
+  changed: StatusChange[],
+  now: Date,
+): Promise<void> {
   if (changed.length === 0) {
     return;
   }
@@ -578,6 +612,9 @@ async function putStatusesBack(tx: Transaction, changed: StatusChange[], now: Da
     from ${before}
     where ${tasks.id} = before.id
   `);
+
+  const reversed = changed.map(({ id, from, to }) => ({ id, from: to, to: from }));
+  await recordEvents(tx, actor, statusEvents(reversed), now);
 }
 
 function finishTimeBefore({ from, finishedAt }: StatusChange, now: Date): Date | null {
@@ -590,7 +627,12 @@ function finishTimeBefore({ from, finishedAt }: StatusChange, now: Date): Date |
   return finished < now ? finished : now;
 }
 
-export async function deleteTask(db: Database, viewer: Viewer, ref: string): Promise<void> {
+export async function deleteTask(
+  db: Database,
+  viewer: Viewer,
+  ref: string,
+  now: Date,
+): Promise<void> {
   const task = await findTask(db, ref);
 
   if (!task) {
@@ -601,5 +643,15 @@ export async function deleteTask(db: Database, viewer: Viewer, ref: string): Pro
     throw new AppError("forbidden", 403, "Only its creator or the owner can delete a task");
   }
 
-  await db.delete(tasks).where(eq(tasks.id, task.id));
+  await db.transaction(async (tx) => {
+    const [deleted] = await tx.delete(tasks).where(eq(tasks.id, task.id)).returning({
+      parentId: tasks.parentId,
+      createdAt: tasks.createdAt,
+    });
+
+    if (deleted?.parentId) {
+      const { parentId, createdAt } = deleted;
+      await forgetAddedSubtask(tx, viewer, { parentId, createdAt }, now);
+    }
+  });
 }

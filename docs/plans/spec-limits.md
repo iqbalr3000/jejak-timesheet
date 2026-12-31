@@ -1,5 +1,5 @@
 ---
-status: agreed
+status: building
 updated: 2026-12-31
 related: [overview.md, roadmap.md, spec-task-manager.md, spec-projects.md, spec-tasks.md, spec-auth.md, spec-days-off.md, spec-report.md]
 ---
@@ -37,7 +37,8 @@ Built after milestones 7 and 8. Look and arrangement follow the chosen prototype
 | Days without limits | Days off and days outside the person's work days. Hours on them still count in totals. | Same rule as today's target. |
 | Who sets limits | The owner, on the Team page. Everyone sees their own in Settings. | Agreed roles. |
 | Daily target | Stays as it is until the install has its first client. Then limits replace it, and the field leaves Settings. | Someone without clients still wants a target. |
-| Existing target | Becomes the owner's limit for the first client, from the beginning of time. | The number isn't lost, and past days that move to that client keep their status. |
+| Existing target | Becomes the owner's limit for the first client, from the beginning of time. Members start without a limit. | The number isn't lost, and past days that move to that client keep their status. A member's 4 hours are only the default. |
+| API tokens | Can't change limits. | Same as the rest of Team. |
 | Hours of others | The owner sees everyone's, a member only their own. | `spec-auth.md`. |
 | Day header | One bar: the client of the running timer, or else the one with the most time that day. A menu lists the rest. | See Findings. |
 | Calendar | Keeps "25m short" next to "+10m over" when one client is chosen. | Light days stand out before a report goes out. |
@@ -81,7 +82,7 @@ Migration `0005`, additive only.
 
 - The limit on a date is the row with the latest `valid_from` on or before it.
 - "Today" is the person's own date, in their timezone. A second change on the same day replaces
-  the first.
+  the first. A change also replaces rows dated later, left from a timezone further east.
 - The copied target uses `valid_from = 1970-01-01`.
 - The migration does the same copy when exactly one client already exists. With several, it can't
   know which one is meant and copies nothing.
@@ -107,7 +108,10 @@ Errors as in `docs/API.md`. `:id` is a person.
   `404`. `days-off` doesn't take `all`.
 - An entry belongs to the day it starts in the timezone of the person who tracked it, also when
   someone else reads it.
-- `Entry` gains `userId`.
+- "Today", "This week" and "This month" follow the same person's date on Team, and in the Time tab
+  and Report when one person is chosen. For everyone at once they follow the owner's date.
+- `Entry` gains `userId`. `GET /api/people` gives the owner each person's `timezone` too, so the
+  screens show those hours on the right day.
 - `GET /api/days` adds `clients: [{ clientId, minutes }]` to each day; `clientId` is null for hours
   without a client. `date` and `minutes` stay as they are.
 - CSV with `person=all` gets a last column `Person`. Without it the file is the same as today.
@@ -122,9 +126,9 @@ Errors as in `docs/API.md`. `:id` is a person.
   change has Undo.
 - **Settings:** "Your daily limits", read-only: "Change them in Team" for the owner, "The owner sets
   these." for a member. Without any client, the daily target field stays instead.
-- **Day:** the client name above the bar opens a menu with every client: time, limit and what is
-  left, first those worked on that day, then "No time yet". "2 other clients over" stands beside it
-  when that applies. A picked client counts until another day is opened or a timer is started.
+- **Day:** the client name above the bar opens a menu with every client that has time that day or a
+  limit: time, limit and what is left, first those worked on that day, then "No time yet".
+  "2 other clients over" stands beside it when that applies. A picked client counts until another day is opened or a timer is started.
   Texts: "45m to go", "Limit reached", "+35m over", "No daily limit", "No limit (day off)".
 - **Timer card and timer bar:** "45m to go for Acme Studio". Nothing for a client without a limit.
 - **My work:** "1 client over the limit" beside today's hours when it applies.
@@ -146,7 +150,7 @@ Errors as in `docs/API.md`. `:id` is a person.
   differ per person. The choice is part of the address.
 - **New project:** when it brings a new client, the toast offers "Set limits for Acme Studio".
 - Phones, themes and accessibility follow `spec-look.md`. Over and reached are always words, never
-  only color.
+  only color. On a phone the calendar has room for "Over" and "Met".
 
 ## Code locations
 
@@ -202,12 +206,7 @@ Walkthrough in Chromium: both themes, 1280 and 360 px, ten clients. The user tes
 - Rates and invoices: not part of Jejak.
 - Comments and Inbox (milestone 9), Claude managing tasks (milestone 10).
 
-## Open questions
+## Known consequences
 
-Proposed here and still to be confirmed by the user:
-
-1. Only the owner's target is copied to the first client. Members start without a limit.
-2. If existing hours are left out of the first project, they have no client, so their past days show
-   hours without a status.
-3. Limits can be set only in the browser, not with an API token.
-4. "Whole team" leaves days off out of the report.
+If existing hours are left out of the first project, they have no client, so their past days show
+hours without a status.

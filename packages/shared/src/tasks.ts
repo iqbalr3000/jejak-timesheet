@@ -91,7 +91,13 @@ export const patchTaskSchema = taskFields
   .extend({ closeSubtasks: z.boolean().optional() })
   .strict();
 
-const statusChangesInput = z.array(statusChangeSchema).max(MAX_NEW_SUBTASKS * 10);
+const statusChangesInput = z
+  .array(statusChangeSchema.refine(({ from, to }) => from !== to, "must change the status"))
+  .max(MAX_NEW_SUBTASKS * 10)
+  .refine(
+    (changes) => new Set(changes.map(({ id }) => id)).size === changes.length,
+    "must name each task once",
+  );
 
 export const undoStatusSchema = z
   .object({ changed: statusChangesInput.min(1), resumeEntryId: z.uuid().optional() })

@@ -15,6 +15,7 @@ import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppCalendarRouteImport } from './routes/_app/calendar'
 import { Route as AppDayRouteImport } from './routes/_app/day'
+import { Route as AppInboxRouteImport } from './routes/_app/inbox'
 import { Route as AppReportRouteImport } from './routes/_app/report'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
@@ -50,6 +51,11 @@ const AppCalendarRoute = AppCalendarRouteImport.update({
 const AppDayRoute = AppDayRouteImport.update({
   id: '/day',
   path: '/day',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInboxRoute = AppInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
   getParentRoute: () => AppRoute,
 } as any)
 const AppReportRoute = AppReportRouteImport.update({
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/calendar': typeof AppCalendarRoute
   '/day': typeof AppDayRoute
+  '/inbox': typeof AppInboxRoute
   '/report': typeof AppReportRoute
   '/settings': typeof AppSettingsRoute
   '/team': typeof AppTeamRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/calendar': typeof AppCalendarRoute
   '/day': typeof AppDayRoute
+  '/inbox': typeof AppInboxRoute
   '/report': typeof AppReportRoute
   '/settings': typeof AppSettingsRoute
   '/team': typeof AppTeamRoute
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/_app/calendar': typeof AppCalendarRoute
   '/_app/day': typeof AppDayRoute
+  '/_app/inbox': typeof AppInboxRoute
   '/_app/report': typeof AppReportRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/team': typeof AppTeamRoute
@@ -140,6 +149,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/calendar'
     | '/day'
+    | '/inbox'
     | '/report'
     | '/settings'
     | '/team'
@@ -153,6 +163,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/calendar'
     | '/day'
+    | '/inbox'
     | '/report'
     | '/settings'
     | '/team'
@@ -168,6 +179,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/_app/calendar'
     | '/_app/day'
+    | '/_app/inbox'
     | '/_app/report'
     | '/_app/settings'
     | '/_app/team'
@@ -229,6 +241,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDayRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/inbox': {
+      id: '/_app/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof AppInboxRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/report': {
       id: '/_app/report'
       path: '/report'
@@ -284,6 +303,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppCalendarRoute: typeof AppCalendarRoute
   AppDayRoute: typeof AppDayRoute
+  AppInboxRoute: typeof AppInboxRoute
   AppReportRoute: typeof AppReportRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppTeamRoute: typeof AppTeamRoute
@@ -296,6 +316,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppCalendarRoute: AppCalendarRoute,
   AppDayRoute: AppDayRoute,
+  AppInboxRoute: AppInboxRoute,
   AppReportRoute: AppReportRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppTeamRoute: AppTeamRoute,

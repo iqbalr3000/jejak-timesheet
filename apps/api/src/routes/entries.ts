@@ -10,7 +10,7 @@ import {
   patchEntry,
   toEntries,
 } from "../services/entries";
-import { getSettings } from "../services/users";
+import { readablePerson } from "../services/people";
 import type { AppEnv, RouteDeps } from "../types";
 
 const entryId = idParam("Entry not found");
@@ -18,9 +18,9 @@ const entryId = idParam("Entry not found");
 export function entryRoutes({ db, now }: RouteDeps) {
   return new Hono<AppEnv>()
     .get("/", zValidate("query", entriesQuerySchema), async (c) => {
-      const userId = c.get("userId");
-      const { timezone } = await getSettings(db, userId);
-      const rows = await listEntryRows(db, userId, timezone, c.req.valid("query"));
+      const { person, ...query } = c.req.valid("query");
+      const viewer = { userId: c.get("userId"), role: c.get("role") };
+      const rows = await listEntryRows(db, await readablePerson(db, viewer, person), query);
 
       return c.json(await toEntries(db, rows));
     })

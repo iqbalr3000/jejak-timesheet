@@ -1,5 +1,6 @@
+import type { Person } from "@jejak/shared/auth";
 import { dayOffLabel } from "@jejak/shared/days-off";
-import { type Entry, type EntryFilter, NO_PROJECT } from "@jejak/shared/entries";
+import { type Entry, type EntryFilter, EVERYONE, NO_PROJECT } from "@jejak/shared/entries";
 import { type Project, withProjectNames } from "@jejak/shared/projects";
 import { buildReport, type Report } from "@jejak/shared/report";
 import type { Settings } from "@jejak/shared/settings";
@@ -8,30 +9,22 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 
+import { RangePicker } from "@/components/range-picker";
 import { TimesheetPage } from "@/components/sheet-page";
-import {
-  type DateRange,
-  dayLabel,
-  presetRange,
-  type RangePreset,
-  shortDate,
-  todayIn,
-} from "@/lib/dates";
+import { usePeople } from "@/lib/account-queries";
+import { type DateRange, dayLabel, presetRange, shortDate, todayIn } from "@/lib/dates";
 import { useProjects } from "@/lib/project-queries";
 import { groupByClient, knownFilter, reportSubject } from "@/lib/projects";
 import { entriesSearch, useDaysOff, useEntries, useSettings } from "@/lib/queries";
 
-const presets: { value: RangePreset; label: string }[] = [
-  { value: "week", label: "This week" },
-  { value: "month", label: "This month" },
-  { value: "last", label: "Last month" },
-  { value: "custom", label: "Custom" },
-];
+const PRESETS = ["week", "month", "last", "custom"] as const;
+type ReportPreset = (typeof PRESETS)[number];
 
 const dateParam = z.string().refine(isDateString).optional().catch(undefined);
 
 const searchSchema = z.object({
-  preset: z.enum(["week", "month", "last", "custom"]).optional().catch(undefined),
+  preset: z.enum(PRESETS).optional().catch(undefined),
+  person: z.string().optional().catch(undefined),
   from: dateParam,
   to: dateParam,
   project: z.string().optional().catch(undefined),
@@ -49,17 +42,20 @@ function ReportPage() {
   const settings = useSettings().data;
   const projects = useProjects();
 
-  if (projects.isError) {
+  const people = usePeople();
+  const loadError = projects.error ?? people.error;
+
+  if (loadError) {
     return (
       <TimesheetPage>
         <p role="alert" className="text-danger">
-          Couldn't load the projects: {projects.error.message}
+          Couldn't load the report: {loadError.message}
         </p>
       </TimesheetPage>
     );
   }
 
-  if (!settings || !projects.data) {
+  if (!settings || !projects.data || !people.data) {
     return (
       <TimesheetPage>
         <p className="text-muted">Loading…</p>
@@ -67,52 +63,74 @@ function ReportPage() {
     );
   }
 
-  return <ReportView settings={settings} projects={projects.data} />;
+  return <ReportView settings={settings} projects={projects.data} people={people.data} />;
 }
 
-function toSource(entry: Entry & { project: string | null }) {
+function toSource(entry: Entry & { project: string | null }, namedPeople: Person[]) {
+  const person = namedPeople.find(({ id }) => id === entry.userId);
+
   return {
     ...entry,
+    person: person && { name: personName(person), timeZone: person.timezone ?? "UTC" },
     startedAt: new Date(entry.startedAt),
     endedAt: entry.endedAt ? new Date(entry.endedAt) : null,
   };
 }
 
-function ReportView({ settings, projects }: { settings: Settings; projects: Project[] }) {
+const personName = (person: Person) => person.name || person.email || "Someone";
+
+type ReportViewProps = { settings: Settings; projects: Project[]; people: Person[] };
+
+function ReportView({ settings, projects, people }: ReportViewProps) {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/report" });
   const [printPreview, setPrintPreview] = useState(false);
-  const today = todayIn(settings.timezone);
+  const isOwner = settings.role === "owner";
+  const isTeam = isOwner && search.person === EVERYONE;
+  const other = people.find(
+    ({ id }) => isOwner && id === search.person && search.person !== settings.id,
+  );
+  const today = todayIn(other?.timezone ?? settings.timezone);
   const preset = search.preset ?? "month";
   const range: DateRange =
     preset === "custom"
       ? { from: search.from ?? today, to: search.to ?? today }
       : presetRange(preset, today);
   const filter = knownFilter(projects, search);
-  const entries = useEntries(range, filter);
-  const daysOff = useDaysOff(range);
+  const reader = isTeam ? EVERYONE : other?.id;
+  const entries = useEntries(range, filter, reader);
+  const daysOff = useDaysOff(range, other?.id);
   const report = buildReport(
-    withProjectNames(entries.data ?? [], projects).map(toSource),
-    settings.timezone,
-    daysOff.data ?? [],
+    withProjectNames(entries.data ?? [], projects).map((entry) =>
+      toSource(entry, isTeam ? people : []),
+    ),
+    other?.timezone ?? settings.timezone,
+    isTeam ? [] : (daysOff.data ?? []),
+    isTeam,
   );
   const isEmpty = report.workedDays === 0;
   const isPrintable = !isEmpty && entries.isSuccess && daysOff.isSuccess;
   const loadError = entries.error ?? daysOff.error;
-  const csvHref = `/api/reports/entries.csv?${entriesSearch(range, filter)}`;
+  const csvHref = `/api/reports/entries.csv?${entriesSearch(range, filter, reader)}`;
   const subject =
     projects.length > 0
       ? reportSubject(projects, filter)
       : [settings.client && `for ${settings.client}`];
-  const byline = [settings.name, ...subject].filter(Boolean).join(" · ");
+  const subjectName = isTeam ? "Whole team" : other ? personName(other) : settings.name;
+  const byline = [subjectName, ...subject].filter(Boolean).join(" · ");
+  const kept = { ...filter, person: reader };
 
-  const pickPreset = (value: RangePreset) =>
+  const pickPreset = (value: ReportPreset) =>
     navigate({
       search:
-        value === "custom" ? { preset: value, ...range, ...filter } : { preset: value, ...filter },
+        value === "custom" ? { preset: value, ...range, ...kept } : { preset: value, ...kept },
     });
   const setCustom = (patch: Partial<DateRange>) =>
-    navigate({ search: { preset: "custom", ...range, ...patch, ...filter } });
+    navigate({ search: { preset: "custom", ...range, ...patch, ...kept } });
+  const pickPerson = (person: string) =>
+    navigate({
+      search: (current) => ({ ...current, person: person === settings.id ? undefined : person }),
+    });
   const pickFilter = (picked: EntryFilter) =>
     navigate({
       search: (current) => ({ ...current, project: undefined, client: undefined, ...picked }),
@@ -121,51 +139,27 @@ function ReportView({ settings, projects }: { settings: Settings; projects: Proj
   return (
     <TimesheetPage>
       <div className="print:hidden">
-        <fieldset className="flex flex-wrap gap-1.5">
-          <legend className="sr-only">Range</legend>
-          {presets.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={preset === item.value}
-              onClick={() => pickPreset(item.value)}
-              className="seg-option"
-            >
-              {item.label}
-            </button>
-          ))}
-        </fieldset>
-        {preset === "custom" && (
-          <div className="mt-4 flex flex-wrap gap-4">
-            <div className="w-44">
-              <label htmlFor="report-from" className="label">
-                From
-              </label>
-              <input
-                id="report-from"
-                type="date"
-                className="field"
-                value={range.from}
-                onChange={(event) => event.target.value && setCustom({ from: event.target.value })}
-              />
-            </div>
-            <div className="w-44">
-              <label htmlFor="report-to" className="label">
-                To
-              </label>
-              <input
-                id="report-to"
-                type="date"
-                className="field"
-                value={range.to}
-                onChange={(event) => event.target.value && setCustom({ to: event.target.value })}
-              />
-            </div>
-          </div>
-        )}
-        {projects.length > 0 && (
-          <HoursFilter projects={projects} filter={filter} onPick={pickFilter} />
-        )}
+        <RangePicker
+          idPrefix="report"
+          presets={PRESETS}
+          preset={preset}
+          range={range}
+          onPreset={pickPreset}
+          onRange={setCustom}
+        />
+        <div className="mt-4 flex flex-wrap gap-4">
+          {projects.length > 0 && (
+            <HoursFilter projects={projects} filter={filter} onPick={pickFilter} />
+          )}
+          {isOwner && people.length > 1 && (
+            <PersonChoice
+              people={people}
+              ownId={settings.id}
+              value={reader ?? settings.id}
+              onPick={pickPerson}
+            />
+          )}
+        </div>
         <div className="mt-5 flex flex-wrap gap-3">
           {isEmpty ? (
             <button type="button" className="btn" disabled>
@@ -241,7 +235,7 @@ function HoursFilter({
   };
 
   return (
-    <div className="mt-4 max-w-92">
+    <div className="w-full max-w-92">
       <label htmlFor="report-hours" className="label">
         Client or project
       </label>
@@ -267,6 +261,38 @@ function HoursFilter({
             ))}
           </optgroup>
         ))}
+      </select>
+    </div>
+  );
+}
+
+type PersonChoiceProps = {
+  people: Person[];
+  ownId: string;
+  value: string;
+  onPick: (person: string) => void;
+};
+
+function PersonChoice({ people, ownId, value, onPick }: PersonChoiceProps) {
+  return (
+    <div className="w-full max-w-64">
+      <label htmlFor="report-person" className="label">
+        Person
+      </label>
+      <select
+        id="report-person"
+        className="field"
+        value={value}
+        onChange={(event) => onPick(event.target.value)}
+      >
+        {people.map((person) => (
+          <option key={person.id} value={person.id}>
+            {personName(person)}
+            {person.id === ownId ? " (you)" : ""}
+            {person.isActive ? "" : " (inactive)"}
+          </option>
+        ))}
+        <option value={EVERYONE}>Whole team</option>
       </select>
     </div>
   );
@@ -308,6 +334,7 @@ function ReportPaper({
           <thead>
             <tr>
               <Th>Time</Th>
+              {report.namesPeople && <Th>Person</Th>}
               <Th>Ticket</Th>
               <Th>Task</Th>
               <Th>Notes</Th>
@@ -316,10 +343,15 @@ function ReportPaper({
           </thead>
           <tbody>
             {report.days.map((day) => (
-              <DayRows key={day.date} day={day} showProject={report.coversSeveralProjects} />
+              <DayRows
+                key={day.date}
+                day={day}
+                showProject={report.coversSeveralProjects}
+                showPerson={report.namesPeople}
+              />
             ))}
             <tr className="font-bold">
-              <td colSpan={4} className="border-t-2 border-ink px-2 py-2">
+              <td colSpan={report.namesPeople ? 5 : 4} className="border-t-2 border-ink px-2 py-2">
                 Total · {report.workedDays} {report.workedDays === 1 ? "day" : "days"}
               </td>
               <td className="border-t-2 border-ink px-2 py-2 text-right whitespace-nowrap tabular-nums">
@@ -333,7 +365,9 @@ function ReportPaper({
   );
 }
 
-function DayRows({ day, showProject }: { day: Report["days"][number]; showProject: boolean }) {
+type DayRowsProps = { day: Report["days"][number]; showProject: boolean; showPerson: boolean };
+
+function DayRows({ day, showProject, showPerson }: DayRowsProps) {
   const heading = [dayLabel(day.date), day.dayOff && dayOffLabel(day.dayOff)]
     .filter(Boolean)
     .join(" · ");
@@ -341,7 +375,7 @@ function DayRows({ day, showProject }: { day: Report["days"][number]; showProjec
   return (
     <>
       <tr className="bg-surface font-semibold break-inside-avoid">
-        <Td colSpan={4}>{heading}</Td>
+        <Td colSpan={showPerson ? 5 : 4}>{heading}</Td>
         <Td right>{day.rows.length > 0 ? formatDuration(day.minutes) : ""}</Td>
       </tr>
       {day.rows.map((row) => (
@@ -349,6 +383,7 @@ function DayRows({ day, showProject }: { day: Report["days"][number]; showProjec
           <Td nowrap>
             {row.start}–{row.end}
           </Td>
+          {showPerson && <Td>{row.person}</Td>}
           <Td nowrap>{row.ticket ?? ""}</Td>
           <Td>
             <span className="font-medium">{row.title}</span>

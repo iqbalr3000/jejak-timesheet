@@ -43,6 +43,7 @@ export const personSchema = z.object({
   isActive: z.boolean(),
   email: z.string().optional(),
   role: z.enum(roles).optional(),
+  timezone: z.string().optional(),
 });
 
 export type Person = z.infer<typeof personSchema>;

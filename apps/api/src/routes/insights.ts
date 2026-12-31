@@ -1,11 +1,17 @@
-import { dateRangeSchema, entriesQuerySchema, titlesQuerySchema } from "@jejak/shared/entries";
+import {
+  dateRangeSchema,
+  EVERYONE,
+  entriesQuerySchema,
+  titlesQuerySchema,
+} from "@jejak/shared/entries";
+import { dayTotals } from "@jejak/shared/limits";
 import { withProjectNames } from "@jejak/shared/projects";
 import { buildReport, reportToCsv } from "@jejak/shared/report";
-import { minutesByDay } from "@jejak/shared/time";
 import { Hono } from "hono";
 
 import { zValidate } from "../lib/validate";
 import { listEntryRows, listTitles } from "../services/entries";
+import { listPeople, readablePerson } from "../services/people";
 import { listProjects } from "../services/projects";
 import { getSettings } from "../services/users";
 import type { AppEnv, RouteDeps } from "../types";
@@ -17,21 +23,39 @@ export function insightRoutes({ db, now }: RouteDeps) {
     )
     .get("/days", zValidate("query", dateRangeSchema), async (c) => {
       const userId = c.get("userId");
-      const { timezone } = await getSettings(db, userId);
-      const rows = await listEntryRows(db, userId, timezone, c.req.valid("query"));
-      const totals = minutesByDay(rows, timezone, now());
-
-      return c.json([...totals].map(([date, minutes]) => ({ date, minutes })));
-    })
-    .get("/reports/entries.csv", zValidate("query", entriesQuerySchema), async (c) => {
-      const userId = c.get("userId");
-      const query = c.req.valid("query");
-      const { timezone } = await getSettings(db, userId);
-      const [rows, projects] = await Promise.all([
-        listEntryRows(db, userId, timezone, query),
+      const [{ timezone }, rows, projects] = await Promise.all([
+        getSettings(db, userId),
+        listEntryRows(db, userId, c.req.valid("query")),
         listProjects(db),
       ]);
-      const csv = reportToCsv(buildReport(withProjectNames(rows, projects), timezone));
+      const clientIds = new Map(projects.map(({ id, client }) => [id, client?.id ?? null]));
+      const clientOf = ({ projectId }: { projectId: string | null }) =>
+        (projectId && clientIds.get(projectId)) || null;
+
+      return c.json(dayTotals(rows, timezone, clientOf, now()));
+    })
+    .get("/reports/entries.csv", zValidate("query", entriesQuerySchema), async (c) => {
+      const viewer = { userId: c.get("userId"), role: c.get("role") };
+      const { person, ...query } = c.req.valid("query");
+      const reader = await readablePerson(db, viewer, person);
+      const [rows, projects, people] = await Promise.all([
+        listEntryRows(db, reader, query),
+        listProjects(db),
+        listPeople(db, "owner"),
+      ]);
+      const peopleById = new Map(
+        people.map(({ id, name, email, timezone }) => [
+          id,
+          { name: name || email || "Someone", timeZone: timezone ?? "UTC" },
+        ]),
+      );
+      const isTeam = reader === EVERYONE;
+      const source = withProjectNames(rows, projects).map((row) => ({
+        ...row,
+        person: isTeam ? peopleById.get(row.userId) : undefined,
+      }));
+      const timeZone = peopleById.get(reader)?.timeZone ?? "UTC";
+      const csv = reportToCsv(buildReport(source, timeZone, [], isTeam));
 
       return c.body(csv, 200, {
         "content-type": "text/csv; charset=utf-8",

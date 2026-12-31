@@ -9,9 +9,11 @@ import type {
 import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 
 import { isPgViolation, PG_UNIQUE_VIOLATION } from "../lib/pg-error";
+import { copyTargetToFirstClient } from "./limits";
 
-// Arbitrary constant, distinct from the migration and setup locks, so only one project is the first.
-const CREATE_PROJECT_LOCK_KEY = 7_302_118_467n;
+// Arbitrary constant, distinct from the migration and setup locks, so only one project and one
+// client are the first.
+const PROJECT_SETUP_LOCK_KEY = 7_302_118_467n;
 
 type Executor = Database | Transaction;
 
@@ -65,10 +67,16 @@ export async function assertProjectAcceptsTime(db: Executor, projectId: string):
   }
 }
 
+async function lockProjectSetup(tx: Transaction): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${PROJECT_SETUP_LOCK_KEY})`);
+}
+
 async function findOrCreateClient(tx: Transaction, name: string): Promise<string | null> {
   if (!name) {
     return null;
   }
+
+  await lockProjectSetup(tx);
 
   const [created] = await tx
     .insert(clients)
@@ -77,6 +85,7 @@ async function findOrCreateClient(tx: Transaction, name: string): Promise<string
     .returning({ id: clients.id });
 
   if (created) {
+    await copyTargetToFirstClient(tx, created.id);
     return created.id;
   }
 
@@ -134,7 +143,7 @@ export async function createProject(
 
   return writeOrExplainTakenKey(db, key, () =>
     db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(${CREATE_PROJECT_LOCK_KEY})`);
+      await lockProjectSetup(tx);
 
       if (includeExistingEntries) {
         const [existing] = await tx.select({ id: projects.id }).from(projects).limit(1);

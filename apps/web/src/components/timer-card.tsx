@@ -7,6 +7,7 @@ import type { TimerStart } from "@/lib/queries";
 import { dropText, keepText, TIMER_NOTE, unsavedText } from "@/lib/unsaved-text";
 import { validateTitleAndTicket } from "@/lib/validation";
 
+import { RunningUsage } from "./client-usage";
 import { EntryTitle } from "./entry-title";
 import { PlayIcon, StopIcon } from "./icons";
 import { NoteField } from "./note-field";
@@ -147,9 +148,14 @@ function RunningTimer({ running, now, timeZone, onSwitch }: Required<Props> & { 
             <ProjectLabel projectId={running.projectId} taskKey={running.taskKey} />
           </p>
         </div>
-        <p className="text-[38px] leading-none font-semibold tracking-tight tabular-nums">
-          {formatElapsed(startedAt, now)}
-        </p>
+        <div className="sm:text-right">
+          <p className="text-[38px] leading-none font-semibold tracking-tight tabular-nums">
+            {formatElapsed(startedAt, now)}
+          </p>
+          <p className="mt-1 tabular-nums">
+            <RunningUsage running={running} now={now} />
+          </p>
+        </div>
       </div>
       <NoteField
         id="running-note"

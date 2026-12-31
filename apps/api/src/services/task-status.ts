@@ -32,6 +32,10 @@ export async function findTask(db: Executor, ref: string): Promise<TaskRow | nul
   return task ?? null;
 }
 
+export function taskNotFound(): AppError {
+  return new AppError("not_found", 404, "Task not found");
+}
+
 export function unknownTaskInBody(): AppError {
   return new AppError("validation_failed", 400, "This task doesn't exist", [
     { path: ["taskId"], message: "doesn't exist" },

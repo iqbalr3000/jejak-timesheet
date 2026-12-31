@@ -34,7 +34,8 @@ export function ApiTokensSection({ timeZone }: { timeZone: string }) {
         </button>
       </div>
       <p className="text-sm text-muted">
-        For scripts such as log-time. A token can read and change your hours, so keep it private.
+        For Claude and scripts. A token can read and change your tasks and hours, so keep it
+        private. Others see its name next to changes made with it.
       </p>
       {tokens.isError && (
         <div className="mt-4">
@@ -92,7 +93,7 @@ function CreateToken({ onDone }: { onDone: () => void }) {
         value={create.data.token}
         onDone={onDone}
       >
-        Copy it now, it isn't shown again. For log-time, save it in{" "}
+        Copy it now, it isn't shown again. For the jejak skill in Claude Code, save it in{" "}
         <code>~/.config/jejak/token</code>.
       </SecretValue>
     );
@@ -117,7 +118,7 @@ function CreateToken({ onDone }: { onDone: () => void }) {
       <FormField
         id="token-name"
         label="Name"
-        hint="So you can recognise it later, for example “log-time on my laptop”."
+        hint="Shown next to changes made with it. “Claude” becomes “Raka via Claude”."
         autoComplete="off"
         value={name}
         onValue={setName}

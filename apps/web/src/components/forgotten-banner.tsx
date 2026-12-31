@@ -1,4 +1,5 @@
 import type { Entry } from "@jejak/shared/entries";
+import { limitOn } from "@jejak/shared/limits";
 import type { Settings } from "@jejak/shared/settings";
 import {
   formatDuration,
@@ -12,7 +13,10 @@ import { useState } from "react";
 import { zonedToInstant } from "@/lib/dates";
 import { startedLabel } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
+import { useLimits } from "@/lib/limit-queries";
+import { useProjects } from "@/lib/project-queries";
 import { useRunningTimer, useStopTimer } from "@/lib/queries";
+import { clientIdOf } from "@/lib/usage";
 
 import { useAnnounceStop } from "./announce-stop";
 import { WarnIcon } from "./icons";
@@ -21,13 +25,13 @@ type Props = {
   running: Entry;
   now: Date;
   timeZone: string;
-  dailyTargetMinutes: number;
+  expectedMinutes: number;
   onKeepRunning: () => void;
 };
 
-function defaultEnd(startedAt: Date, now: Date, dailyTargetMinutes: number): Date {
-  const afterTarget = new Date(startedAt.getTime() + dailyTargetMinutes * 60_000);
-  return afterTarget < now ? afterTarget : now;
+function defaultEnd(startedAt: Date, now: Date, expectedMinutes: number): Date {
+  const expectedEnd = new Date(startedAt.getTime() + expectedMinutes * 60_000);
+  return expectedEnd < now ? expectedEnd : now;
 }
 
 export function ForgottenTimer({ settings }: { settings: Settings }) {
@@ -35,13 +39,23 @@ export function ForgottenTimer({ settings }: { settings: Settings }) {
   const now = useNow(running ? 1000 : 30_000);
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
 
+  const projects = useProjects();
+  const limits = useLimits();
+
   if (
     running === null ||
+    projects.isPending ||
+    limits.isPending ||
     dismissedFor === running.id ||
     !isForgottenTimer(new Date(running.startedAt), now, settings.timezone)
   ) {
     return null;
   }
+
+  const startedOn = localDate(new Date(running.startedAt), settings.timezone);
+  const own = (limits.data ?? []).filter(({ userId }) => userId === settings.id);
+  const clientId = clientIdOf(projects.data ?? [], running.projectId);
+  const limit = clientId && limitOn(own, clientId, startedOn);
 
   return (
     <ForgottenBanner
@@ -49,15 +63,15 @@ export function ForgottenTimer({ settings }: { settings: Settings }) {
       running={running}
       now={now}
       timeZone={settings.timezone}
-      dailyTargetMinutes={settings.dailyTargetMinutes}
+      expectedMinutes={limit || settings.dailyTargetMinutes}
       onKeepRunning={() => setDismissedFor(running.id)}
     />
   );
 }
 
-function ForgottenBanner({ running, now, timeZone, dailyTargetMinutes, onKeepRunning }: Props) {
+function ForgottenBanner({ running, now, timeZone, expectedMinutes, onKeepRunning }: Props) {
   const startedAt = new Date(running.startedAt);
-  const [end] = useState(() => defaultEnd(startedAt, now, dailyTargetMinutes));
+  const [end] = useState(() => defaultEnd(startedAt, now, expectedMinutes));
   const [endDate, setEndDate] = useState(() => localDate(end, timeZone));
   const [endTime, setEndTime] = useState(() => localTime(end, timeZone));
   const [error, setError] = useState("");
