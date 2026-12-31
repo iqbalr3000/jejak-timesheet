@@ -1,7 +1,7 @@
 import { defineConfig } from "tsup";
 
 export default defineConfig({
-  entry: ["src/main.ts"],
+  entry: ["src/main.ts", "src/owner-reset-link.ts"],
   format: "esm",
   platform: "node",
   target: "node24",

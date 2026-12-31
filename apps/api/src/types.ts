@@ -1,10 +1,13 @@
 import type { Database } from "@jejak/db";
+import type { Role } from "@jejak/shared/auth";
 import type { RequestIdVariables } from "hono/request-id";
 
 import type { Logger } from "./logger";
 
+export type SignedInUser = { userId: string; role: Role };
+
 export type AppEnv = {
-  Variables: RequestIdVariables & { userId: string };
+  Variables: RequestIdVariables & SignedInUser & { usesApiToken: boolean };
 };
 
 export type Clock = () => Date;

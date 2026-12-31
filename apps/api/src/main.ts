@@ -2,25 +2,12 @@ import path from "node:path";
 
 import { serve } from "@hono/node-server";
 import { createDb, runMigrations } from "@jejak/db";
-import { type Env, EnvError, parseEnv } from "@jejak/shared/env";
 
 import { createApp } from "./app";
 import { generateToken } from "./lib/credentials";
+import { loadEnv } from "./lib/load-env";
 import { createLogger } from "./logger";
 import { isSetupCompleted } from "./services/setup";
-
-function loadEnv(): Env {
-  try {
-    return parseEnv(process.env);
-  } catch (error) {
-    if (error instanceof EnvError) {
-      console.error(error.message);
-      process.exit(1);
-    }
-
-    throw error;
-  }
-}
 
 const env = loadEnv();
 const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.NODE_ENV === "development" });

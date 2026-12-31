@@ -36,3 +36,61 @@ export const loginRequestSchema = z.strictObject({
   email: emailSchema,
   password: z.string().min(1, { error: "Enter your password" }).max(256),
 });
+
+export const personSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isActive: z.boolean(),
+  email: z.string().optional(),
+  role: z.enum(roles).optional(),
+});
+
+export type Person = z.infer<typeof personSchema>;
+
+export const personPatchSchema = z.strictObject({ isActive: z.boolean() });
+
+export const inviteKinds = ["invite", "password_reset"] as const;
+export type InviteKind = (typeof inviteKinds)[number];
+
+export const createInviteSchema = z.strictObject({ email: emailSchema });
+
+export const inviteLinkSchema = z.object({ url: z.string(), expiresAt: z.string() });
+export type InviteLink = z.infer<typeof inviteLinkSchema>;
+
+export const pendingInviteSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+});
+
+export type PendingInvite = z.infer<typeof pendingInviteSchema>;
+
+export const invitePreviewSchema = z.object({
+  kind: z.enum(inviteKinds),
+  email: z.string(),
+  name: z.string().nullable(),
+});
+
+export type InvitePreview = z.infer<typeof invitePreviewSchema>;
+
+export const acceptInviteSchema = z.strictObject({
+  name: personNameSchema.optional(),
+  password: passwordSchema,
+});
+
+export type AcceptInvite = z.infer<typeof acceptInviteSchema>;
+
+export const createApiTokenSchema = z.strictObject({ name: personNameSchema });
+
+export const apiTokenSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdAt: z.string(),
+  lastUsedAt: z.string().nullable(),
+});
+
+export type ApiToken = z.infer<typeof apiTokenSchema>;
+
+export const createdApiTokenSchema = apiTokenSchema.extend({ token: z.string() });
+export type CreatedApiToken = z.infer<typeof createdApiTokenSchema>;

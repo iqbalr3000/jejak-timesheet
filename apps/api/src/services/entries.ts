@@ -217,6 +217,20 @@ export async function getRunningEntry(db: Database, userId: string): Promise<Ent
   return row ? toEntry(row) : null;
 }
 
+export async function stopRunningEntry(
+  tx: Transaction,
+  userId: string,
+  now: Date,
+): Promise<EntryRow | undefined> {
+  const [stopped] = await tx
+    .update(entries)
+    .set({ endedAt: now, updatedAt: now })
+    .where(and(eq(entries.userId, userId), isNull(entries.endedAt)))
+    .returning();
+
+  return stopped;
+}
+
 export async function startTimer(
   db: Database,
   userId: string,
@@ -227,11 +241,7 @@ export async function startTimer(
     db.transaction(async (tx) => {
       await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
 
-      const [stopped] = await tx
-        .update(entries)
-        .set({ endedAt: now, updatedAt: now })
-        .where(and(eq(entries.userId, userId), isNull(entries.endedAt)))
-        .returning();
+      const stopped = await stopRunningEntry(tx, userId, now);
 
       const [started] = await tx
         .insert(entries)

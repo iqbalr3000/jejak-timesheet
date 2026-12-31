@@ -1,9 +1,10 @@
 import { sessions, users } from "@jejak/db";
+import type { Role } from "@jejak/shared/auth";
 import { and, eq, gt } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 
-import type { RouteDeps } from "../types";
+import type { RouteDeps, SignedInUser } from "../types";
 import { generateToken, hashToken } from "./credentials";
 
 export const SESSION_COOKIE = "jejak_session";
@@ -44,7 +45,7 @@ export async function startSession(c: Context, deps: RouteDeps, userId: string):
   setSessionCookie(c, token, deps.publicUrl);
 }
 
-export async function findSessionUserId(c: Context, deps: RouteDeps): Promise<string | null> {
+export async function findSessionUser(c: Context, deps: RouteDeps): Promise<SignedInUser | null> {
   const token = getCookie(c, SESSION_COOKIE);
 
   if (!token) {
@@ -54,7 +55,7 @@ export async function findSessionUserId(c: Context, deps: RouteDeps): Promise<st
   const tokenHash = hashToken(token);
   const now = deps.now();
   const [session] = await deps.db
-    .select({ userId: sessions.userId, extendedAt: sessions.extendedAt })
+    .select({ userId: sessions.userId, role: users.role, extendedAt: sessions.extendedAt })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(
@@ -73,7 +74,7 @@ export async function findSessionUserId(c: Context, deps: RouteDeps): Promise<st
     setSessionCookie(c, token, deps.publicUrl);
   }
 
-  return session.userId;
+  return { userId: session.userId, role: session.role as Role };
 }
 
 export async function endSession(c: Context, deps: RouteDeps): Promise<void> {

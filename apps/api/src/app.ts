@@ -16,13 +16,17 @@ import { addressGuard } from "./lib/address-guard";
 import { currentUser } from "./lib/current-user";
 import { setupGate } from "./lib/setup-gate";
 import type { Logger } from "./logger";
+import { apiTokenRoutes } from "./routes/api-tokens";
 import { authRoutes } from "./routes/auth";
 import { dayOffRoutes } from "./routes/days-off";
 import { entryRoutes } from "./routes/entries";
 import { healthRoutes } from "./routes/health";
 import { insightRoutes } from "./routes/insights";
+import { inviteRoutes } from "./routes/invites";
 import { meRoutes } from "./routes/me";
+import { peopleRoutes } from "./routes/people";
 import { setupRoutes } from "./routes/setup";
+import { teamRoutes } from "./routes/team";
 import { timerRoutes } from "./routes/timer";
 import type { AppEnv, Clock, RouteDeps } from "./types";
 
@@ -130,8 +134,12 @@ export function createApp(deps: AppDeps) {
 
   app.use("/api/*", setupGate(db));
   app.route("/api/auth", authRoutes(routeDeps));
+  app.route("/api/invites", inviteRoutes(routeDeps));
 
   app.use("/api/*", currentUser(routeDeps));
+  app.route("/api/people", peopleRoutes(routeDeps));
+  app.route("/api/team", teamRoutes(routeDeps));
+  app.route("/api/tokens", apiTokenRoutes(routeDeps));
 
   app.route("/api/me", meRoutes(routeDeps));
   app.route("/api/entries", entryRoutes(routeDeps));

@@ -191,3 +191,8 @@ Rollback: start the old image. It ignores the new columns and tables.
 2. An owner who forgot their password runs a command in the container that prints a reset link.
 3. Deactivating someone stops their running timer. Their reset links stop working, and an inactive
    account can't use one.
+4. A new invite to the same email cancels the earlier unused one.
+5. A reset link for an inactive account is refused with `409`; reactivate the person first.
+6. API tokens work again when their owner is reactivated. Sessions don't.
+7. A password reset ends sessions but leaves API tokens working, so scripts keep running. The
+   reset screen reminds the person to check their tokens, in case someone else created one.

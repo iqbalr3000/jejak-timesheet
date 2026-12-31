@@ -2,6 +2,7 @@ import { loginRequestSchema } from "@jejak/shared/auth";
 import { AppError } from "@jejak/shared/errors";
 import { Hono } from "hono";
 
+import { browserSessionOnly } from "../lib/access";
 import { clientIp } from "../lib/client-ip";
 import { currentUser } from "../lib/current-user";
 import { RateLimiter } from "../lib/rate-limit";
@@ -33,7 +34,7 @@ export function authRoutes(deps: RouteDeps) {
 
       return c.json(await getSettings(db, userId));
     })
-    .post("/logout", currentUser(deps), async (c) => {
+    .post("/logout", currentUser(deps), browserSessionOnly, async (c) => {
       await endSession(c, deps);
       return c.body(null, 204);
     });

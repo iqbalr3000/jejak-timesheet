@@ -1,23 +1,13 @@
 import { createEntrySchema, dateRangeSchema, patchEntrySchema } from "@jejak/shared/entries";
-import { AppError } from "@jejak/shared/errors";
 import { Hono } from "hono";
-import { validator } from "hono/validator";
-import { z } from "zod";
 
+import { idParam } from "../lib/id-param";
 import { zValidate } from "../lib/validate";
 import { createEntry, deleteEntry, listEntryRows, patchEntry, toEntry } from "../services/entries";
 import { getSettings } from "../services/users";
 import type { AppEnv, RouteDeps } from "../types";
 
-const entryId = validator("param", (params: Record<string, string>) => {
-  const id = z.uuid().safeParse(params.id);
-
-  if (!id.success) {
-    throw new AppError("not_found", 404, "Entry not found");
-  }
-
-  return { id: id.data };
-});
+const entryId = idParam("Entry not found");
 
 export function entryRoutes({ db, now }: RouteDeps) {
   return new Hono<AppEnv>()
