@@ -1,25 +1,39 @@
-import { createDb, type Database, entries, users } from "@jejak/db";
+import { createDb, type Database, entries, sessions, users } from "@jejak/db";
 import { requireTestDatabaseUrl, truncateAll } from "@jejak/db/testing";
 import { entrySchema, overlapDetailsSchema, timerStartResponseSchema } from "@jejak/shared/entries";
 import { errorResponseSchema } from "@jejak/shared/errors";
-import { asc } from "drizzle-orm";
 import type pg from "pg";
 import pino from "pino";
 import { z } from "zod";
 
 import { createApp } from "../src/app";
-import { ensureDefaultUser } from "../src/services/users";
+import { hashToken } from "../src/lib/credentials";
+import { SESSION_COOKIE } from "../src/lib/session";
 import type { Clock } from "../src/types";
 
 export const silentLogger = pino({ level: "silent" });
 export const FIXED_NOW = new Date("2026-12-16T06:00:00Z");
+export const LOCAL_URL = "http://localhost:3100";
+export const SETUP_CODE = "test-setup-code";
+
+const OWNER_TOKEN = "owner-session-token";
+const MEMBER_TOKEN = "member-session-token";
+const LONG_AFTER_NOW = new Date("2027-12-16T06:00:00Z");
+
+export const asMember = { cookie: `${SESSION_COOKIE}=${MEMBER_TOKEN}` };
+export const signedOut = { cookie: "" };
 
 export function testDatabase() {
   return createDb(requireTestDatabaseUrl());
 }
 
-export function buildApp(db: Database, pool: pg.Pool, now: Clock = () => FIXED_NOW) {
-  return createApp({ db, pool, logger: silentLogger, now });
+export function buildApp(
+  db: Database,
+  pool: pg.Pool,
+  now: Clock = () => FIXED_NOW,
+  publicUrl = LOCAL_URL,
+) {
+  return createApp({ db, pool, logger: silentLogger, now, publicUrl, setupCode: SETUP_CODE });
 }
 
 type App = ReturnType<typeof buildApp>;
@@ -32,16 +46,31 @@ export function call(
   headers: Record<string, string> = {},
 ): Promise<Response> {
   return Promise.resolve(
-    app.request(`/api${path}`, {
-      method,
-      headers: {
-        host: "localhost:3100",
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-        ...headers,
+    app.request(
+      `/api${path}`,
+      {
+        method,
+        headers: {
+          host: "localhost:3100",
+          cookie: `${SESSION_COOKIE}=${OWNER_TOKEN}`,
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+          ...headers,
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }),
+      { incoming: { socket: { remoteAddress: "127.0.0.1" } } },
+    ),
   );
+}
+
+export function sessionCookie(res: Response): { cookie: string } {
+  const header = res.headers.getSetCookie().find((value) => value.startsWith(`${SESSION_COOKIE}=`));
+
+  if (!header) {
+    throw new Error("the response set no session cookie");
+  }
+
+  return { cookie: header.split(";")[0] ?? "" };
 }
 
 export const readEntry = async (res: Response) => entrySchema.parse(await res.json());
@@ -56,29 +85,40 @@ export const readIssuePaths = (details: unknown) =>
     .parse(details)
     .map((issue) => issue.path);
 
-export async function resetWithDefaultUser(db: Database, pool: pg.Pool): Promise<string> {
-  await truncateAll(pool);
-  await ensureDefaultUser(db);
-  const [user] = await db.select({ id: users.id }).from(users).orderBy(asc(users.createdAt));
+async function createSignedInUser(
+  db: Database,
+  account: { email: string; role: string; token: string },
+): Promise<string> {
+  const [user] = await db
+    .insert(users)
+    .values({ email: account.email, role: account.role, passwordHash: "not a usable hash" })
+    .returning({ id: users.id });
 
   if (!user) {
-    throw new Error("default user was not created");
+    throw new Error(`${account.email} was not created`);
   }
+
+  await db.insert(sessions).values({
+    tokenHash: hashToken(account.token),
+    userId: user.id,
+    expiresAt: LONG_AFTER_NOW,
+    extendedAt: FIXED_NOW,
+  });
 
   return user.id;
 }
 
-export async function createOtherUser(db: Database): Promise<string> {
-  const [user] = await db
-    .insert(users)
-    .values({ createdAt: new Date("2030-01-01T00:00:00Z") })
-    .returning({ id: users.id });
+export async function resetWithDefaultUser(db: Database, pool: pg.Pool): Promise<string> {
+  await truncateAll(pool);
+  return createSignedInUser(db, { email: "owner@jejak.test", role: "owner", token: OWNER_TOKEN });
+}
 
-  if (!user) {
-    throw new Error("other user was not created");
-  }
-
-  return user.id;
+export function createOtherUser(db: Database): Promise<string> {
+  return createSignedInUser(db, {
+    email: "member@jejak.test",
+    role: "member",
+    token: MEMBER_TOKEN,
+  });
 }
 
 export async function insertEntry(

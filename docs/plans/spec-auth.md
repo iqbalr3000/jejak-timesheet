@@ -1,10 +1,17 @@
 ---
-status: agreed
+status: building
 updated: 2026-12-31
-related: [overview.md, roadmap.md, spec-foundation.md, spec-projects.md, spec-tasks.md]
+related: [overview.md, roadmap.md, spec-foundation.md, spec-projects.md, spec-tasks.md, spec-task-manager.md]
 ---
 
 # Spec — login and team
+
+> The screens use the current theme. The new theme in `spec-task-manager.md` replaces it for the
+> whole app in milestone 8.
+
+Built in stages, with a commit after each: (1) accounts, sessions and the public address,
+(2) team, tokens and `docs/API.md`, (3) screens, (4) `log-time` and the production rollout.
+Don't deploy before stage 4: without the screens nobody can sign in from the browser.
 
 ## Goal
 
@@ -111,6 +118,10 @@ uses it); `Origin`, when sent, must match that address, or any localhost origin 
 local. Everything else keeps getting `404`. The compose port stays on `127.0.0.1`; a reverse
 proxy on the same machine terminates TLS.
 
+With a public address, the login limit takes the caller's IP from the last `X-Forwarded-For`
+entry, the one the proxy adds. Without that everyone shares the proxy's IP, and an outsider could
+lock the owner out by failing on purpose. Locally the header is ignored, since anyone can send it.
+
 ## UI
 
 - `/setup`: code, name, email, password. States that existing hours will belong to this account.
@@ -127,11 +138,10 @@ proxy on the same machine terminates TLS.
 - `apps/api/src/lib/current-user.ts` and `getDefaultUserId` in `apps/api/src/services/users.ts`:
   replaced by session and token lookup. `AppEnv` (`apps/api/src/types.ts:6`) gains the role.
 - `ensureDefaultUser` (called in `apps/api/src/main.ts`): removed; `/setup` creates the user.
-- `apps/api/src/lib/local-only.ts`: becomes the `PUBLIC_URL` check.
+- `apps/api/src/lib/local-only.ts`: becomes the `PUBLIC_URL` check, `address-guard.ts`.
 - `packages/shared/src/env.ts`: `PUBLIC_URL`.
 - `apps/web/src/routes/__root.tsx:24`: the app shell moves to a signed-in layout.
 - `apps/api/test/helpers.ts`: tests sign in; `createOtherUser` becomes a real member.
-- `packages/db/src/testing.ts:4`: truncate the new tables.
 - `.claude/skills/log-time/SKILL.md`: reads the token from `~/.config/jejak/token`; a `401`
   tells the user to create one. `docs/API.md`: login, tokens, new errors.
 
@@ -174,10 +184,10 @@ Rollback: start the old image. It ignores the new columns and tables.
 - Transferring ownership and more roles: not needed yet.
 - Published image, install guide, MIT license: the public release, after tasks.
 
-## Open questions
+## Settled on 2026-12-31
 
-Proposals the build follows unless the user decides otherwise:
-
-1. A setup code, printed in the app log, is required to create the first account.
+1. A setup code, printed in the app log, is required to create the first account. Every start
+   prints a new one until setup is complete.
 2. An owner who forgot their password runs a command in the container that prints a reset link.
-3. Deactivating someone stops their running timer.
+3. Deactivating someone stops their running timer. Their reset links stop working, and an inactive
+   account can't use one.

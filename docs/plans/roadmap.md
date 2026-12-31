@@ -13,9 +13,11 @@ the user:** the commit message draft includes it, and the user's "commit" approv
 | 3 | Report: report page, CSV, PDF via print | [spec](spec-report.md) | built |
 | 4 | Claude input: `docs/API.md`, `log-time` skill | [spec](spec-claude-input.md) | built |
 | 5 | Days off: mark a date as off, shown on the calendar and in the report | [spec](spec-days-off.md) | done |
-| 6 | Login and team: accounts, invites, roles, public address | [spec](spec-auth.md) | spec |
-| 7 | Projects: client per project, report filter, daily target per project | [spec](spec-projects.md) | spec |
-| 8 | Tasks: board, custom statuses, assignee, timer from a task | [spec](spec-tasks.md) | spec |
+| 6 | Login and team: accounts, invites, roles, public address | [spec](spec-auth.md) | building |
+| 7 | Projects: clients, daily limit per person and client, report filter, time per person | [spec](spec-projects.md), [notes](spec-task-manager.md) | draft |
+| 8 | Tasks: subtasks, board and list, My work, timer from a task, new layout and theme | [spec](spec-tasks.md), [notes](spec-task-manager.md) | draft |
+| 9 | Comments and Inbox | [notes](spec-task-manager.md) | draft |
+| 10 | Wider Claude input: tasks, subtasks and time | [notes](spec-task-manager.md) | draft |
 
 ## Releases
 
@@ -28,7 +30,7 @@ Not specced or ordered yet; each becomes a feature with its own spec when picked
 
 | Item | Kind | Notes |
 |---|---|---|
-| Public release | feature | Published Docker image, install guide, MIT license. After milestone 8. |
+| Public release | feature | Published Docker image, install guide, MIT license. After milestone 9 (proposed). |
 | Entry categories (Meeting, Review, Support, …) | feature | Only if the client asks for hours per kind of work. |
 | MCP server | feature | Wraps the REST API as tools for Claude Desktop/claude.ai. Only if input outside Claude Code is needed. |
 | Automatic public holidays | feature | Fill days off from a holiday calendar; needs an outside data source. |
@@ -49,3 +51,4 @@ Completed work (as confirmed by the user).
 | 2026-12-16 | Review W1, W2, W4 fixed | Running note only saves local edits and adopts newer server notes (note-sync + tests); print preview uses explicit light tokens (`paper-light`); field errors use `role="alert"`. Palette comparison for the color redesign: https://claude.ai/artifact/VQfLk2dviCtcz3wAHC7oU7 |
 | 2026-12-16 | Palette A applied | Slate neutrals + muted emerald in both themes, print-preview paper and favicon updated; spec tokens updated. |
 | 2026-12-29 | 5 days off | Mark a date as a day off with an optional reason; no target on the day page and calendar, own row in the report and PDF, CSV unchanged. "Hours per ticket" removed from the report. Migration `0001_days_off` (new table only), rehearsed on a restored production backup: entries identical. Review SHIP, small findings fixed. Production updated the same day (app container only): 55 entries identical before and after; old image kept as `jejak:pre-days-off`. |
+| 2026-12-31 | 6 Login, stage 1 of 4 (not deployed) | First account through a setup code, claiming the existing hours; login, logout, 30-day sessions; every endpoint needs a session; `PUBLIC_URL`. Migration `0002_auth`: columns on `users`, new `sessions`, `invites`, `api_tokens`, indexes on `user_id`. Checked on an old-schema database with sample data. No screens yet, so the web app can't be used until stage 3. Unchecked: a real reverse proxy, production data. |

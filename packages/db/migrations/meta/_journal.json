@@ -15,6 +15,13 @@
       "when": 1798511094765,
       "tag": "0001_days_off",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798720475457,
+      "tag": "0002_auth",
+      "breakpoints": true
     }
   ]
 }

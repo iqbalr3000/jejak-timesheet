@@ -13,4 +13,5 @@ export type RouteDeps = {
   db: Database;
   logger: Logger;
   now: Clock;
+  publicUrl: string;
 };

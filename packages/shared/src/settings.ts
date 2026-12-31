@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { roles } from "./auth";
+
 export const themes = ["system", "light", "dark"] as const;
 export type Theme = (typeof themes)[number];
 
@@ -22,6 +24,8 @@ const isoWeekday = z.number().int().min(1).max(7);
 
 export const settingsSchema = z.object({
   id: z.string(),
+  email: z.string(),
+  role: z.enum(roles),
   name: z.string(),
   client: z.string(),
   dailyTargetMinutes: z.number().int(),

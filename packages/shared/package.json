@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./auth": "./src/auth.ts",
     "./env": "./src/env.ts",
     "./errors": "./src/errors.ts",
     "./settings": "./src/settings.ts",

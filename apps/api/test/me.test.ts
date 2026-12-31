@@ -1,8 +1,5 @@
-import { users } from "@jejak/db";
-import { truncateAll } from "@jejak/db/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { ensureDefaultUser } from "../src/services/users";
 import {
   buildApp,
   call,
@@ -17,17 +14,6 @@ const app = buildApp(db, pool);
 
 afterAll(() => pool.end());
 
-describe("default user", () => {
-  it("is created once across several boots", async () => {
-    await truncateAll(pool);
-
-    await ensureDefaultUser(db);
-    await ensureDefaultUser(db);
-
-    expect(await db.$count(users)).toBe(1);
-  });
-});
-
 describe("GET /api/me", () => {
   beforeEach(() => resetWithDefaultUser(db, pool));
 
@@ -35,6 +21,8 @@ describe("GET /api/me", () => {
     const res = await call(app, "GET", "/me");
 
     expect(await res.json()).toMatchObject({
+      email: "owner@jejak.test",
+      role: "owner",
       name: "",
       client: "",
       dailyTargetMinutes: 240,
@@ -70,8 +58,13 @@ describe("PATCH /api/me", () => {
     expect(res.status).toBe(400);
   });
 
-  it("rejects an attempt to set the id", async () => {
-    const res = await call(app, "PATCH", "/me", { id: "00000000-0000-0000-0000-000000000000" });
+  it.each([
+    { id: "00000000-0000-0000-0000-000000000000" },
+    { role: "owner" },
+    { email: "someone@jejak.test" },
+    { isActive: true },
+  ])("rejects an attempt to set %o", async (patch) => {
+    const res = await call(app, "PATCH", "/me", patch);
 
     expect(res.status).toBe(400);
   });

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   date,
   index,
@@ -26,10 +27,17 @@ export const users = pgTable(
     workDays: smallint("work_days").array().notNull().default(sql`'{1,2,3,4,5}'`),
     timezone: text("timezone").notNull().default("Asia/Jakarta"),
     theme: text("theme").notNull().default("system"),
+    email: text("email").unique(),
+    passwordHash: text("password_hash"),
+    role: text("role").notNull().default("member"),
+    isActive: boolean("is_active").notNull().default(true),
     createdAt,
     updatedAt,
   },
   (table) => [
+    uniqueIndex("users_one_owner").on(table.role).where(sql`${table.role} = 'owner'`),
+    check("users_email_lowercase", sql`${table.email} = lower(${table.email})`),
+    check("users_role_valid", sql`${table.role} in ('owner', 'member')`),
     check("users_name_length", sql`char_length(${table.name}) <= 100`),
     check("users_client_length", sql`char_length(${table.client}) <= 100`),
     check("users_daily_target_range", sql`${table.dailyTargetMinutes} between 30 and 1440`),
@@ -80,6 +88,60 @@ export const daysOff = pgTable(
   (table) => [
     primaryKey({ columns: [table.userId, table.date] }),
     check("days_off_reason_length", sql`char_length(${table.reason}) <= 100`),
+  ],
+);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    extendedAt: timestamp("extended_at", { withTimezone: true }).notNull(),
+    createdAt,
+  },
+  (table) => [index("sessions_user_idx").on(table.userId)],
+);
+
+export const invites = pgTable(
+  "invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").notNull(),
+    email: text("email").notNull(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt,
+  },
+  (table) => [
+    index("invites_user_idx").on(table.userId),
+    check("invites_kind_valid", sql`${table.kind} in ('invite', 'password_reset')`),
+    check("invites_email_lowercase", sql`${table.email} = lower(${table.email})`),
+  ],
+);
+
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt,
+  },
+  (table) => [
+    index("api_tokens_user_idx").on(table.userId),
+    check("api_tokens_name_length", sql`char_length(${table.name}) between 1 and 100`),
   ],
 );
 

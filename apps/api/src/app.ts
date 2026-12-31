@@ -12,16 +12,19 @@ import { secureHeaders } from "hono/secure-headers";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type pg from "pg";
 
+import { addressGuard } from "./lib/address-guard";
 import { currentUser } from "./lib/current-user";
-import { localOnly } from "./lib/local-only";
+import { setupGate } from "./lib/setup-gate";
 import type { Logger } from "./logger";
+import { authRoutes } from "./routes/auth";
 import { dayOffRoutes } from "./routes/days-off";
 import { entryRoutes } from "./routes/entries";
 import { healthRoutes } from "./routes/health";
 import { insightRoutes } from "./routes/insights";
 import { meRoutes } from "./routes/me";
+import { setupRoutes } from "./routes/setup";
 import { timerRoutes } from "./routes/timer";
-import type { AppEnv, Clock } from "./types";
+import type { AppEnv, Clock, RouteDeps } from "./types";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -29,6 +32,8 @@ export type AppDeps = {
   db: Database;
   pool: pg.Pool;
   logger: Logger;
+  publicUrl: string;
+  setupCode: string;
   now?: Clock;
   webDistDir?: string;
 };
@@ -43,12 +48,12 @@ function errorBody(code: string, message: string, details?: unknown): ErrorRespo
 }
 
 export function createApp(deps: AppDeps) {
-  const { db, pool, logger, webDistDir } = deps;
+  const { db, pool, logger, publicUrl, setupCode, webDistDir } = deps;
   const now = deps.now ?? (() => new Date());
   const app = new Hono<AppEnv>();
 
   app.use(requestId());
-  app.use(localOnly());
+  app.use(addressGuard(publicUrl));
   app.use(
     secureHeaders({
       contentSecurityPolicy: {
@@ -118,11 +123,16 @@ export function createApp(deps: AppDeps) {
     }),
   );
 
+  const routeDeps: RouteDeps = { db, logger, now, publicUrl };
+
   app.route("/api/health", healthRoutes(pool));
+  app.route("/api/setup", setupRoutes(routeDeps, setupCode));
 
-  app.use("/api/*", currentUser(db));
+  app.use("/api/*", setupGate(db));
+  app.route("/api/auth", authRoutes(routeDeps));
 
-  const routeDeps = { db, logger, now };
+  app.use("/api/*", currentUser(routeDeps));
+
   app.route("/api/me", meRoutes(routeDeps));
   app.route("/api/entries", entryRoutes(routeDeps));
   app.route("/api/timer", timerRoutes(routeDeps));

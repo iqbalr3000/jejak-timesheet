@@ -1,12 +1,18 @@
-import type { Database } from "@jejak/db";
+import { AppError } from "@jejak/shared/errors";
 import { createMiddleware } from "hono/factory";
 
-import { getDefaultUserId } from "../services/users";
-import type { AppEnv } from "../types";
+import type { AppEnv, RouteDeps } from "../types";
+import { findSessionUserId } from "./session";
 
-export function currentUser(db: Database) {
+export function currentUser(deps: RouteDeps) {
   return createMiddleware<AppEnv>(async (c, next) => {
-    c.set("userId", await getDefaultUserId(db));
+    const userId = await findSessionUserId(c, deps);
+
+    if (!userId) {
+      throw new AppError("unauthorized", 401, "Sign in to continue");
+    }
+
+    c.set("userId", userId);
     await next();
   });
 }

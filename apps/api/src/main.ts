@@ -5,8 +5,9 @@ import { createDb, runMigrations } from "@jejak/db";
 import { type Env, EnvError, parseEnv } from "@jejak/shared/env";
 
 import { createApp } from "./app";
+import { generateToken } from "./lib/credentials";
 import { createLogger } from "./logger";
-import { ensureDefaultUser } from "./services/users";
+import { isSetupCompleted } from "./services/setup";
 
 function loadEnv(): Env {
   try {
@@ -30,10 +31,16 @@ const migrationsFolder = path.resolve(here, "../../../packages/db/migrations");
 const webDistDir = path.resolve(here, "../../web/dist");
 
 const { db, pool } = createDb(env.DATABASE_URL);
+const setupCode = generateToken();
 
 try {
   await runMigrations(pool, migrationsFolder);
-  await ensureDefaultUser(db);
+
+  if (!(await isSetupCompleted(db))) {
+    console.log(
+      `\nJejak has no account yet. Open ${env.PUBLIC_URL}/setup\nSetup code: ${setupCode}\n`,
+    );
+  }
 } catch (err) {
   logger.fatal({ err }, "startup failed");
   await pool.end();
@@ -44,6 +51,8 @@ const app = createApp({
   db,
   pool,
   logger,
+  publicUrl: env.PUBLIC_URL,
+  setupCode,
   webDistDir: env.NODE_ENV === "production" ? webDistDir : undefined,
 });
 
