@@ -2,13 +2,15 @@ import { type Settings, type Theme, themes } from "@jejak/shared/settings";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 
+import { AccountSection } from "@/components/account-section";
+import { ApiTokensSection } from "@/components/api-tokens-section";
 import { FieldError } from "@/components/field-error";
 import { CheckIcon } from "@/components/icons";
 import { fieldErrors } from "@/lib/api";
 import { useSettings, useUpdateSettings } from "@/lib/queries";
 import { applyTheme } from "@/lib/theme";
 
-export const Route = createFileRoute("/settings")({
+export const Route = createFileRoute("/_app/settings")({
   component: SettingsPage,
 });
 
@@ -35,7 +37,13 @@ function SettingsPage() {
     return <p className="text-muted">Loading…</p>;
   }
 
-  return <SettingsForm settings={settings} />;
+  return (
+    <>
+      <SettingsForm settings={settings} />
+      <ApiTokensSection timeZone={settings.timezone} />
+      <AccountSection email={settings.email} />
+    </>
+  );
 }
 
 function SettingsForm({ settings }: { settings: Settings }) {

@@ -25,7 +25,7 @@ const searchSchema = z.object({
     .catch(undefined),
 });
 
-export const Route = createFileRoute("/calendar")({
+export const Route = createFileRoute("/_app/calendar")({
   validateSearch: searchSchema,
   component: CalendarPage,
 });

@@ -26,7 +26,7 @@ const searchSchema = z.object({
   date: z.string().refine(isDateString).optional().catch(undefined),
 });
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_app/")({
   validateSearch: searchSchema,
   component: DayPage,
 });

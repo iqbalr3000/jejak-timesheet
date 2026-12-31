@@ -1,4 +1,4 @@
-import { errorResponseSchema } from "@jejak/shared/errors";
+import { type ErrorCode, errorResponseSchema } from "@jejak/shared/errors";
 import type { z } from "zod";
 
 export class ApiError extends Error {
@@ -43,6 +43,18 @@ export async function apiFetch<Schema extends z.ZodType>(
   }
 
   return schema.parse(payload);
+}
+
+export function hasErrorCode(error: unknown, code: ErrorCode): boolean {
+  return error instanceof ApiError && error.code === code;
+}
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.status < 500) {
+    return error.message;
+  }
+
+  return "Can't reach Jejak's server. Check your connection and try again.";
 }
 
 export function fieldErrors(error: unknown): Record<string, string> {

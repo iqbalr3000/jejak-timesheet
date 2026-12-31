@@ -6,14 +6,15 @@ import {
   timerStartResponseSchema,
   titleSuggestionSchema,
 } from "@jejak/shared/entries";
-import { type Settings, settingsSchema } from "@jejak/shared/settings";
+import { type Settings, type SettingsPatch, settingsSchema } from "@jejak/shared/settings";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { apiFetch } from "./api";
 import type { DateRange } from "./dates";
 
-const noContent = z.undefined();
+export const noContent = z.undefined();
+export const SETTINGS_KEY = ["settings"];
 
 export type EntryDraft = {
   title: string;
@@ -23,21 +24,22 @@ export type EntryDraft = {
   endedAt: string;
 };
 
+export function fetchSettings(): Promise<Settings> {
+  return apiFetch("/me", { schema: settingsSchema });
+}
+
 export function useSettings() {
-  return useQuery({
-    queryKey: ["settings"],
-    queryFn: () => apiFetch("/me", { schema: settingsSchema }),
-  });
+  return useQuery({ queryKey: SETTINGS_KEY, queryFn: fetchSettings });
 }
 
 export function useUpdateSettings() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (patch: Partial<Omit<Settings, "id">>) =>
+    mutationFn: (patch: SettingsPatch) =>
       apiFetch("/me", { method: "PATCH", body: patch, schema: settingsSchema }),
     onSuccess: (settings) => {
-      queryClient.setQueryData(["settings"], settings);
+      queryClient.setQueryData(SETTINGS_KEY, settings);
       void queryClient.invalidateQueries({ queryKey: ["entries"] });
       void queryClient.invalidateQueries({ queryKey: ["days"] });
     },

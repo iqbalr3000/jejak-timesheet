@@ -32,7 +32,7 @@ const searchSchema = z.object({
   to: dateParam,
 });
 
-export const Route = createFileRoute("/report")({
+export const Route = createFileRoute("/_app/report")({
   validateSearch: searchSchema,
   component: ReportPage,
 });
