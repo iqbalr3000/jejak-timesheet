@@ -25,8 +25,12 @@ team, one install per team (milestones 6–8 in the roadmap).
   - `spec-report.md`: report page, CSV, PDF via print
   - `spec-claude-input.md`: `docs/API.md` and the `log-time` skill
   - `spec-days-off.md`: days off, report without hours per ticket, production rollout
+  - `spec-task-manager.md`: draft, the newest direction: tasks at the center, subtasks, limits per
+    client, new layout and theme, wider Claude input
   - `spec-auth.md`: login, team, roles, public address, API tokens (not built yet)
   - `spec-projects.md`: projects on entries, report per project, daily target (not built yet)
   - `spec-tasks.md`: tasks, board, custom statuses, timer from a task (not built yet)
 - Status and log: `docs/plans/roadmap.md`
-- Agreed prototype: https://claude.ai/artifact/6B3YoMBxYZVpsHAioCWtE1
+- Prototype for the task manager, chosen on 2026-12-31:
+  https://claude.ai/artifact/3FW3F1mq4gBw53arVmQFpc
+- Prototype of the current app: https://claude.ai/artifact/6B3YoMBxYZVpsHAioCWtE1

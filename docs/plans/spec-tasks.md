@@ -1,10 +1,13 @@
 ---
-status: agreed
+status: draft
 updated: 2026-12-31
-related: [overview.md, roadmap.md, spec-auth.md, spec-projects.md, spec-tracking.md]
+related: [overview.md, roadmap.md, spec-auth.md, spec-projects.md, spec-tracking.md, spec-task-manager.md]
 ---
 
 # Spec — tasks and board
+
+> Being rewritten. `spec-task-manager.md` has the newer decisions (subtasks, comments, a new
+> layout) and wins where they differ. Don't build from this file yet.
 
 ## Goal
 

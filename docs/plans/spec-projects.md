@@ -1,10 +1,13 @@
 ---
-status: agreed
+status: draft
 updated: 2026-12-31
-related: [overview.md, roadmap.md, spec-auth.md, spec-tasks.md, spec-tracking.md, spec-report.md]
+related: [overview.md, roadmap.md, spec-auth.md, spec-tasks.md, spec-tracking.md, spec-report.md, spec-task-manager.md]
 ---
 
 # Spec — projects and report
+
+> Being rewritten. `spec-task-manager.md` has the newer decisions (limits per person and client,
+> time per person) and wins where they differ. Don't build from this file yet.
 
 ## Goal
 
