@@ -120,6 +120,7 @@ function CreateToken({ onDone }: { onDone: () => void }) {
         label="Name"
         hint="Shown next to changes made with it. “Claude” becomes “Raka via Claude”."
         autoComplete="off"
+        placeholder="e.g. Claude"
         value={name}
         onValue={setName}
         error={error}

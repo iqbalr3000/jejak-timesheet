@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { useProjects } from "./project-queries";
-import { openProjectId } from "./projects";
+import { openProjectId, startingProjectId } from "./projects";
 
 const LAST_PROJECT_KEY = "jejak.lastProject";
 
@@ -25,7 +25,9 @@ export function useProjectChoice() {
   const projects = useProjects().data ?? [];
   const [lastUsed] = useState(readLastProject);
   const [picked, setPicked] = useState<{ projectId: string | null }>();
-  const projectId = openProjectId(projects, picked ? picked.projectId : lastUsed);
+  const projectId = picked
+    ? openProjectId(projects, picked.projectId)
+    : startingProjectId(projects, lastUsed);
   const pickProject = (next: string | null) => setPicked({ projectId: next });
 
   return { projectId, pickProject };

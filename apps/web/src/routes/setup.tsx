@@ -78,6 +78,7 @@ function SetupPage() {
           label="Your name"
           hint="Shown on the report header."
           autoComplete="name"
+          placeholder="First and last name"
           value={form.name}
           onValue={set("name")}
           error={errors.name}
@@ -87,6 +88,7 @@ function SetupPage() {
           label="Email"
           type="email"
           autoComplete="username"
+          placeholder="name@company.com"
           value={form.email}
           onValue={set("email")}
           error={errors.email}

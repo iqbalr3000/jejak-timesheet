@@ -96,6 +96,25 @@ describe("nextFreeTimes", () => {
     });
   });
 
+  it("offers the last hour on a day without entries", () => {
+    expect(nextFreeTimes([], TODAY, JAKARTA, NOW)).toEqual({ start: "14:00", end: "15:00" });
+  });
+
+  it("offers the hour before the running timer when nothing came before it", () => {
+    const running = entry("2026-12-16T13:15:00+07:00", null);
+
+    expect(nextFreeTimes([running], TODAY, JAKARTA, NOW)).toEqual({ start: "12:15", end: "13:15" });
+  });
+
+  it("doesn't start before midnight", () => {
+    const justAfterMidnight = new Date("2026-12-16T00:20:00+07:00");
+
+    expect(nextFreeTimes([], TODAY, JAKARTA, justAfterMidnight)).toEqual({
+      start: "00:00",
+      end: "00:20",
+    });
+  });
+
   it("offers an hour from 9 on an empty earlier day", () => {
     expect(nextFreeTimes([], "2026-12-14", JAKARTA, NOW)).toEqual({ start: "09:00", end: "10:00" });
   });

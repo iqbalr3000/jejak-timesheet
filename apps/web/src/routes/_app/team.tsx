@@ -401,6 +401,7 @@ function InviteForm({ onDone }: { onDone: () => void }) {
         hint="Jejak doesn't send email. You get a link to send yourself."
         type="email"
         autoComplete="off"
+        placeholder="name@company.com"
         value={email}
         onValue={setEmail}
         error={error}

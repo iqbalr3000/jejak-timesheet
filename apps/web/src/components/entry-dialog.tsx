@@ -21,6 +21,7 @@ import { validateTitleAndTicket } from "@/lib/validation";
 
 import { FieldError } from "./field-error";
 import { LinkedTaskField, PickedTask } from "./linked-task-field";
+import { NOTE_PLACEHOLDER } from "./note-field";
 import { ProjectPicker } from "./project-picker";
 import { useRemoveEntry } from "./remove-entry";
 import { useTimerActions } from "./timer-actions";
@@ -369,6 +370,7 @@ function EntryForm({
         <textarea
           id="entry-note"
           className="field field-note min-h-56!"
+          placeholder={NOTE_PLACEHOLDER}
           value={form.note}
           onChange={(event) => set("note")(event.target.value)}
         />

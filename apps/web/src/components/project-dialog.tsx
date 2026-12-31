@@ -392,6 +392,7 @@ function ProjectFields({
         label="Short code"
         hint="Starts every task number, such as SHOP-12."
         autoComplete="off"
+        placeholder="e.g. SHOP"
         maxLength={MAX_PROJECT_KEY_LENGTH}
         value={values.key}
         onValue={(key) => onChange({ key: key.toUpperCase() })}

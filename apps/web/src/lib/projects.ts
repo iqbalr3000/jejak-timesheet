@@ -26,6 +26,12 @@ export function openProjectId(projects: Project[], projectId: string | null): st
   return project && !project.archivedAt ? project.id : null;
 }
 
+export function startingProjectId(projects: Project[], lastUsedId: string | null): string | null {
+  const [first, ...others] = projects.filter((project) => !project.archivedAt);
+
+  return first && others.length === 0 ? first.id : openProjectId(projects, lastUsedId);
+}
+
 export function clientsOf(projects: Project[]): Client[] {
   const byId = new Map(
     projects.flatMap(({ client }) => (client ? [[client.id, client] as const] : [])),

@@ -114,6 +114,7 @@ function AcceptForm({ invite }: { invite: InvitePreview }) {
             label="Your name"
             hint="Your team sees this name."
             autoComplete="name"
+            placeholder="First and last name"
             value={name}
             onValue={setName}
             error={errors.name}

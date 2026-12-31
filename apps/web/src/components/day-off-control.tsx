@@ -146,6 +146,7 @@ function DayOffForm({ date, onDone }: { date: string; onDone: () => void }) {
         <input
           id="day-off-reason"
           className="field"
+          placeholder="e.g. Annual leave"
           maxLength={MAX_REASON_LENGTH}
           value={reason}
           onChange={(event) => setReason(event.target.value)}

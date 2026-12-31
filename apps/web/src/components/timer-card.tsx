@@ -2,15 +2,15 @@ import type { Entry } from "@jejak/shared/entries";
 import { type FormEvent, useState } from "react";
 
 import { formatElapsed, startedLabel } from "@/lib/format";
-import { useProjectChoice } from "@/lib/project-choice";
-import type { TimerStart } from "@/lib/queries";
+import { rememberProject, useProjectChoice } from "@/lib/project-choice";
+import { type TimerStart, usePatchEntry } from "@/lib/queries";
 import { dropText, keepText, TIMER_NOTE, unsavedText } from "@/lib/unsaved-text";
 import { validateTitleAndTicket } from "@/lib/validation";
 
 import { RunningUsage } from "./client-usage";
 import { EntryTitle } from "./entry-title";
 import { PlayIcon, StopIcon } from "./icons";
-import { NoteField } from "./note-field";
+import { NOTE_PLACEHOLDER, NoteField } from "./note-field";
 import { ProjectLabel } from "./project-label";
 import { ProjectPicker } from "./project-picker";
 import { useRunningEntry } from "./running-entry";
@@ -102,6 +102,7 @@ function StartTimerForm() {
         <textarea
           id="timer-note"
           className="field field-note min-h-28!"
+          placeholder={NOTE_PLACEHOLDER}
           value={note}
           onChange={(event) => typeNote(event.target.value)}
         />
@@ -116,6 +117,28 @@ function StartTimerForm() {
         </span>
       </div>
     </form>
+  );
+}
+
+function RunningProject({ running }: { running: Entry }) {
+  const patch = usePatchEntry();
+  const picked = patch.isPending ? patch.variables.patch.projectId : undefined;
+
+  const pick = (projectId: string | null) =>
+    patch.mutate(
+      { id: running.id, patch: { projectId } },
+      { onSuccess: () => rememberProject(projectId) },
+    );
+
+  return (
+    <div className="sm:max-w-70">
+      <ProjectPicker
+        id="running-project"
+        projectId={picked === undefined ? running.projectId : picked}
+        onPick={pick}
+        error={patch.error ? `The project wasn't changed: ${patch.error.message}` : undefined}
+      />
+    </div>
   );
 }
 
@@ -145,7 +168,9 @@ function RunningTimer({ running, now, timeZone, onSwitch }: Required<Props> & { 
           </div>
           <p className="flex flex-wrap items-center gap-x-2.5 text-muted">
             Started {startedLabel(startedAt, now, timeZone)}
-            <ProjectLabel projectId={running.projectId} taskKey={running.taskKey} />
+            {running.taskKey && (
+              <ProjectLabel projectId={running.projectId} taskKey={running.taskKey} />
+            )}
           </p>
         </div>
         <div className="sm:text-right">
@@ -157,6 +182,7 @@ function RunningTimer({ running, now, timeZone, onSwitch }: Required<Props> & { 
           </p>
         </div>
       </div>
+      {!running.taskKey && <RunningProject running={running} />}
       <NoteField
         id="running-note"
         label="What are you doing?"

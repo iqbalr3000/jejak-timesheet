@@ -1,7 +1,13 @@
 import type { Project } from "@jejak/shared/projects";
 import { describe, expect, it } from "vitest";
 
-import { groupByClient, knownFilter, openProjectId, reportSubject } from "./projects";
+import {
+  groupByClient,
+  knownFilter,
+  openProjectId,
+  reportSubject,
+  startingProjectId,
+} from "./projects";
 
 const acme = { id: "acme", name: "Acme" };
 const globex = { id: "globex", name: "Globex" };
@@ -29,6 +35,18 @@ describe("openProjectId", () => {
     ["no project", null, null],
   ])("for %s", (_name, id, expected) => {
     expect(openProjectId(all, id)).toBe(expected);
+  });
+});
+
+describe("startingProjectId", () => {
+  it.each([
+    ["the only open project, next to archived ones", [shop, old], null, "shop"],
+    ["the only open project, whatever was used last", [shop, old], "old", "shop"],
+    ["the last one used when there are several", all, "erp", "erp"],
+    ["nothing when there are several and none was used", all, null, null],
+    ["nothing without an open project", [old], "old", null],
+  ])("is %s", (_what, projects, lastUsed, expected) => {
+    expect(startingProjectId(projects, lastUsed)).toBe(expected);
   });
 });
 

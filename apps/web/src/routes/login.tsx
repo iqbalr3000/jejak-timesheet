@@ -68,6 +68,7 @@ function LoginPage() {
           label="Email"
           type="email"
           autoComplete="username"
+          placeholder="name@company.com"
           value={form.email}
           onValue={set("email")}
           error={errors.email}

@@ -152,8 +152,9 @@ Today page (also used for any past day, minus the timer card):
   duration isn't re-announced): "Still running? “<title>” has been running
   since <time> (<duration>)." End date and end time inputs, defaulting to the earlier of now
   and start + daily target; "Stop at this time" and "Keep running".
-- Entries: heading "4 entries" and an "Add time" button. Each row shows `09:15–10:40`,
-  ticket chip, title (wraps), duration, and buttons Continue, Edit, Delete, each with an
+- Entries: heading "4 entries" and an "Add time" button. Add time starts with the gap after the
+  day's last entry, or with the last hour when today has none, or 09:00–10:00 on another day.
+  Each row shows `09:15–10:40`, ticket chip, title (wraps), duration, and buttons Continue, Edit, Delete, each with an
   `aria-label` naming the entry. The note sits under the row, line breaks kept. The running
   entry row is tinted and has no actions.
 - Empty: "Nothing tracked yet today. Start the timer above, or add time you already worked."

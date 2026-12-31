@@ -13,7 +13,7 @@ them, check it against a daily limit per client, and send your client a clean re
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL_18-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
-<img src="docs/images/today.png" width="800" alt="Day page: a running timer with its note, progress against a 4-hour target, and the day's entries" />
+<img src="docs/images/board.png" width="800" alt="Project board with tasks in four columns, each with its due date, labels, time spent and a button that starts the timer" />
 
 </div>
 
@@ -48,9 +48,9 @@ answers requests from that machine.
   commits by asking Claude.
 - **Light and dark themes**, following the system by default.
 
-| Calendar | Report |
-|---|---|
-| <img src="docs/images/calendar.png" alt="Month calendar with hours per day, target status, and days off" /> | <img src="docs/images/report.png" alt="Report with entries grouped by day, and the timer bar at the bottom" /> |
+| Day | Calendar | Report |
+|---|---|---|
+| <img src="docs/images/day.png" alt="A day's entries with their projects and notes, and the daily limit of one client" /> | <img src="docs/images/calendar.png" alt="Month calendar with hours per day, clients over their limit, and days off" /> | <img src="docs/images/report.png" alt="Report with entries grouped by day, and choices for client, project and person" /> |
 
 <sub>The screenshots use made-up data.</sub>
 

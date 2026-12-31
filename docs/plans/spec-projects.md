@@ -21,7 +21,7 @@ after tasks; their notes are in `spec-task-manager.md`.
 |---|---|---|
 | Client | Its own record, with one or more projects. A project can also have no client. | Limits are agreed with a client and count all of its projects together. |
 | Client name | Moves from Settings to the project. | Projects can belong to different clients. |
-| Project on an entry | Optional, also without a task. The timer form starts with the last project used. | Client meetings have no task but belong in that client's report. |
+| Project on an entry | Optional, also without a task. The timer form starts with the only open project, or with the last one used when there are several. | Client meetings have no task but belong in that client's report. |
 | Report filter | One client, one project, everything, or hours without a project. | Without a filter, one client would receive another client's hours. "No project" catches forgotten ones before sending. |
 | Daily target | Stays one number per person that counts all hours, until limits per client replace it. There is no "Counts toward the daily target" switch. | A switch would be built and then thrown away two steps later. |
 | Existing entries | When the first project is created, Jejak offers once to put all existing entries in it. Only the project is added. | They are all for one client and would otherwise be missing from its report. |
@@ -116,7 +116,10 @@ Volume: tens of projects, about 2,500 entries per person per year. No pagination
 - **All projects** (`/projects`): name, short code, client, and the archived ones in a separate
   list. The owner gets Edit, Archive and Restore. Members see it read-only.
 - **Start timer, timer bar, Switch task, Add time, Edit:** a Project picker with "No project". A
-  new entry starts with the last project used in this browser.
+  new entry starts with the only open project, or with the last one used in this browser when there
+  are several.
+- **Running timer card:** without a task, the project is a picker and changes right away. With a
+  task it is the task's, shown as a label.
 - **Entry list, timer card:** the project's dot and name on a second line, with the task's number
   when there is one. The timer bar shows only the task's number and title, as in the prototype.
 - **Report:** one filter with "All hours", "No project", and each client with its projects under

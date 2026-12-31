@@ -114,6 +114,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
           id="settings-name"
           className="field"
           autoComplete="name"
+          placeholder="First and last name"
           maxLength={MAX_TEXT_LENGTH}
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -131,6 +132,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
           <input
             id="settings-client"
             className="field"
+            placeholder="e.g. Acme Studio"
             maxLength={MAX_TEXT_LENGTH}
             value={client}
             onChange={(event) => setClient(event.target.value)}

@@ -1,5 +1,7 @@
 import { NoteLinks } from "./entry-note";
 
+export const NOTE_PLACEHOLDER = "What you did, links to the task or PR";
+
 type Props = {
   id: string;
   label: string;
@@ -17,7 +19,7 @@ export function NoteField({ id, label, note, onNote, error }: Props) {
       <textarea
         id={id}
         className="field field-note min-h-56!"
-        placeholder="What you did, links to the task or PR"
+        placeholder={NOTE_PLACEHOLDER}
         value={note}
         onChange={(event) => onNote(event.target.value)}
       />

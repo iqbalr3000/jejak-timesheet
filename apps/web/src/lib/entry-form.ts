@@ -29,7 +29,12 @@ export function formInstants(form: EntryFormState, timeZone: string) {
 }
 
 const DAY_START = "09:00";
+const MIDNIGHT = "00:00";
 const MS_PER_HOUR = 3_600_000;
+
+function lastHour(end: Date, earliest: Date): Date {
+  return new Date(Math.max(end.getTime() - MS_PER_HOUR, earliest.getTime()));
+}
 
 export function nextFreeTimes(
   entries: Entry[],
@@ -40,10 +45,13 @@ export function nextFreeTimes(
   const running = entries.find((entry) => entry.endedAt === null);
   const ends = entries.flatMap((entry) => entry.endedAt ?? []).sort();
   const lastEnd = ends.at(-1);
-  const startedAt = lastEnd ? new Date(lastEnd) : zonedToInstant(date, DAY_START, timeZone);
   const isToday = localDate(now, timeZone) === date;
-  const anHourLater = new Date(startedAt.getTime() + MS_PER_HOUR);
-  const endedAt = isToday ? new Date(running?.startedAt ?? now) : anHourLater;
+  const freeUntil = new Date(running?.startedAt ?? now);
+  const firstStart = isToday
+    ? lastHour(freeUntil, zonedToInstant(date, MIDNIGHT, timeZone))
+    : zonedToInstant(date, DAY_START, timeZone);
+  const startedAt = lastEnd ? new Date(lastEnd) : firstStart;
+  const endedAt = isToday ? freeUntil : new Date(startedAt.getTime() + MS_PER_HOUR);
 
   if (localDate(startedAt, timeZone) !== date) {
     return { start: "", end: "" };
