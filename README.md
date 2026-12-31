@@ -4,8 +4,8 @@
 
 # Jejak Timesheet
 
-A self-hosted timesheet for freelancers and small teams. Track time per task, check it against a
-daily target, and send your client a clean report.
+A self-hosted timesheet and task board for freelancers and small teams. Plan tasks, track time on
+them, check it against a daily target, and send your client a clean report.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
@@ -33,7 +33,11 @@ answers requests from that machine.
 - **Calendar:** hours per day against your daily target, for the whole month.
 - **Days off:** mark a holiday or leave with a reason. The day loses its target and the
   report explains the gap.
-- **Report:** pick a date range, then download it as CSV or save it as PDF.
+- **Projects and clients:** put hours in a project, and give a client one or more projects.
+- **Tasks:** a board and a list per project, with subtasks, assignees, due dates, priorities and
+  labels. My work lists what is assigned to you, and any task can start the timer.
+- **Report:** pick a date range and a client or project, then download it as CSV or save it as
+  PDF.
 - **Team:** invite people with a link. Members see only their own hours.
 - **Claude Code skill:** log time, mark days off, or draft entries from git commits by asking
   Claude. It signs in with an API token from Settings.
@@ -57,7 +61,8 @@ docker compose logs app     # shows the setup code
 ```
 
 Open http://localhost:3100 and create the first account with the setup code. It becomes the
-owner. Then set your client, daily target, work days, and timezone in **Settings**.
+owner. Then set your daily target, work days, and timezone in **Settings**, and add your client
+with **New project** in the sidebar.
 
 If you lose the owner's password, print a reset link:
 

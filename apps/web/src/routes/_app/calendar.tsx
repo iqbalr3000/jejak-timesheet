@@ -172,7 +172,7 @@ function DayCell({
 
   return (
     <Link
-      to="/"
+      to="/day"
       search={{ date: day }}
       aria-label={`${dayNumber} ${monthTitle(day.slice(0, 7))}: ${tracked} tracked${spokenDayOff}`}
       style={startColumn ? { gridColumnStart: startColumn } : undefined}

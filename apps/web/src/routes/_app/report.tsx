@@ -1,5 +1,6 @@
 import { dayOffLabel } from "@jejak/shared/days-off";
-import type { Entry } from "@jejak/shared/entries";
+import { type Entry, type EntryFilter, NO_PROJECT } from "@jejak/shared/entries";
+import { type Project, withProjectNames } from "@jejak/shared/projects";
 import { buildReport, type Report } from "@jejak/shared/report";
 import type { Settings } from "@jejak/shared/settings";
 import { formatDuration, isDateString } from "@jejak/shared/time";
@@ -16,7 +17,9 @@ import {
   shortDate,
   todayIn,
 } from "@/lib/dates";
-import { useDaysOff, useEntries, useSettings } from "@/lib/queries";
+import { useProjects } from "@/lib/project-queries";
+import { groupByClient, knownFilter, reportSubject } from "@/lib/projects";
+import { entriesSearch, useDaysOff, useEntries, useSettings } from "@/lib/queries";
 
 const presets: { value: RangePreset; label: string }[] = [
   { value: "week", label: "This week" },
@@ -31,7 +34,11 @@ const searchSchema = z.object({
   preset: z.enum(["week", "month", "last", "custom"]).optional().catch(undefined),
   from: dateParam,
   to: dateParam,
+  project: z.string().optional().catch(undefined),
+  client: z.string().optional().catch(undefined),
 });
+
+const CLIENT_CHOICE = "client:";
 
 export const Route = createFileRoute("/_app/report")({
   validateSearch: searchSchema,
@@ -40,8 +47,19 @@ export const Route = createFileRoute("/_app/report")({
 
 function ReportPage() {
   const settings = useSettings().data;
+  const projects = useProjects();
 
-  if (!settings) {
+  if (projects.isError) {
+    return (
+      <TimesheetPage>
+        <p role="alert" className="text-danger">
+          Couldn't load the projects: {projects.error.message}
+        </p>
+      </TimesheetPage>
+    );
+  }
+
+  if (!settings || !projects.data) {
     return (
       <TimesheetPage>
         <p className="text-muted">Loading…</p>
@@ -49,10 +67,10 @@ function ReportPage() {
     );
   }
 
-  return <ReportView settings={settings} />;
+  return <ReportView settings={settings} projects={projects.data} />;
 }
 
-function toSource(entry: Entry) {
+function toSource(entry: Entry & { project: string | null }) {
   return {
     ...entry,
     startedAt: new Date(entry.startedAt),
@@ -60,7 +78,7 @@ function toSource(entry: Entry) {
   };
 }
 
-function ReportView({ settings }: { settings: Settings }) {
+function ReportView({ settings, projects }: { settings: Settings; projects: Project[] }) {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/report" });
   const [printPreview, setPrintPreview] = useState(false);
@@ -70,22 +88,35 @@ function ReportView({ settings }: { settings: Settings }) {
     preset === "custom"
       ? { from: search.from ?? today, to: search.to ?? today }
       : presetRange(preset, today);
-  const entries = useEntries(range);
+  const filter = knownFilter(projects, search);
+  const entries = useEntries(range, filter);
   const daysOff = useDaysOff(range);
   const report = buildReport(
-    (entries.data ?? []).map(toSource),
+    withProjectNames(entries.data ?? [], projects).map(toSource),
     settings.timezone,
     daysOff.data ?? [],
   );
   const isEmpty = report.workedDays === 0;
   const isPrintable = !isEmpty && entries.isSuccess && daysOff.isSuccess;
   const loadError = entries.error ?? daysOff.error;
-  const csvHref = `/api/reports/entries.csv?from=${range.from}&to=${range.to}`;
+  const csvHref = `/api/reports/entries.csv?${entriesSearch(range, filter)}`;
+  const subject =
+    projects.length > 0
+      ? reportSubject(projects, filter)
+      : [settings.client && `for ${settings.client}`];
+  const byline = [settings.name, ...subject].filter(Boolean).join(" · ");
 
   const pickPreset = (value: RangePreset) =>
-    navigate({ search: value === "custom" ? { preset: value, ...range } : { preset: value } });
+    navigate({
+      search:
+        value === "custom" ? { preset: value, ...range, ...filter } : { preset: value, ...filter },
+    });
   const setCustom = (patch: Partial<DateRange>) =>
-    navigate({ search: { preset: "custom", ...range, ...patch } });
+    navigate({ search: { preset: "custom", ...range, ...patch, ...filter } });
+  const pickFilter = (picked: EntryFilter) =>
+    navigate({
+      search: (current) => ({ ...current, project: undefined, client: undefined, ...picked }),
+    });
 
   return (
     <TimesheetPage>
@@ -132,6 +163,9 @@ function ReportView({ settings }: { settings: Settings }) {
             </div>
           </div>
         )}
+        {projects.length > 0 && (
+          <HoursFilter projects={projects} filter={filter} onPick={pickFilter} />
+        )}
         <div className="mt-5 flex flex-wrap gap-3">
           {isEmpty ? (
             <button type="button" className="btn" disabled>
@@ -172,36 +206,84 @@ function ReportView({ settings }: { settings: Settings }) {
       {entries.isSuccess && isEmpty && (
         <div className="px-6 py-14 text-center text-muted">
           <p className="font-semibold text-ink">No time tracked in this range</p>
-          <p>Pick another range, or track time in the Day tab.</p>
+          <p>
+            {filter.project || filter.client
+              ? "Pick another range, or other hours."
+              : "Pick another range, or track time in the Day tab."}
+          </p>
         </div>
       )}
       {isPrintable && (
-        <ReportPaper
-          report={report}
-          range={range}
-          settings={settings}
-          printPreview={printPreview}
-        />
+        <ReportPaper report={report} range={range} byline={byline} printPreview={printPreview} />
       )}
     </TimesheetPage>
+  );
+}
+
+function HoursFilter({
+  projects,
+  filter,
+  onPick,
+}: {
+  projects: Project[];
+  filter: EntryFilter;
+  onPick: (filter: EntryFilter) => void;
+}) {
+  const value = filter.client ? CLIENT_CHOICE + filter.client : (filter.project ?? "");
+
+  const pick = (choice: string) => {
+    if (choice.startsWith(CLIENT_CHOICE)) {
+      onPick({ client: choice.slice(CLIENT_CHOICE.length) });
+      return;
+    }
+
+    onPick(choice ? { project: choice } : {});
+  };
+
+  return (
+    <div className="mt-4 max-w-92">
+      <label htmlFor="report-hours" className="label">
+        Client or project
+      </label>
+      <select
+        id="report-hours"
+        className="field"
+        value={value}
+        onChange={(event) => pick(event.target.value)}
+      >
+        <option value="">All hours</option>
+        <option value={NO_PROJECT}>No project</option>
+        {groupByClient(projects).map((group) => (
+          <optgroup key={group.client?.id ?? ""} label={group.client?.name ?? "Without a client"}>
+            {group.client && (
+              <option value={CLIENT_CHOICE + group.client.id}>
+                {group.client.name}, all projects
+              </option>
+            )}
+            {group.projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.archivedAt ? `${project.name} (archived)` : project.name}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </div>
   );
 }
 
 function ReportPaper({
   report,
   range,
-  settings,
+  byline,
   printPreview,
 }: {
   report: Report;
   range: DateRange;
-  settings: Settings;
+  byline: string;
   printPreview: boolean;
 }) {
   const paper = printPreview ? "mx-auto max-w-198.5 shadow-xl paper-light" : "";
-  const byline = [settings.name, settings.client && `for ${settings.client}`]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
     <article
@@ -234,7 +316,7 @@ function ReportPaper({
           </thead>
           <tbody>
             {report.days.map((day) => (
-              <DayRows key={day.date} day={day} />
+              <DayRows key={day.date} day={day} showProject={report.coversSeveralProjects} />
             ))}
             <tr className="font-bold">
               <td colSpan={4} className="border-t-2 border-ink px-2 py-2">
@@ -251,7 +333,7 @@ function ReportPaper({
   );
 }
 
-function DayRows({ day }: { day: Report["days"][number] }) {
+function DayRows({ day, showProject }: { day: Report["days"][number]; showProject: boolean }) {
   const heading = [dayLabel(day.date), day.dayOff && dayOffLabel(day.dayOff)]
     .filter(Boolean)
     .join(" · ");
@@ -270,6 +352,9 @@ function DayRows({ day }: { day: Report["days"][number] }) {
           <Td nowrap>{row.ticket ?? ""}</Td>
           <Td>
             <span className="font-medium">{row.title}</span>
+            {showProject && row.project && (
+              <span className="block text-muted wrap-anywhere">{row.project}</span>
+            )}
           </Td>
           <Td>
             <span className="whitespace-pre-line text-muted">{row.note}</span>

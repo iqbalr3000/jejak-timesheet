@@ -13,15 +13,17 @@ const journalSchema = z.looseObject({ entries: z.array(z.looseObject({ tag: z.st
 
 let admin: pg.Pool;
 let pool: pg.Pool;
-let oldMigrations: string;
+let beforeAuth: string;
+let beforeProjects: string;
+let beforeTasks: string;
 
-function copyMigrationsBeforeAuth(): string {
+function copyMigrationsBefore(nextTag: string): string {
   const folder = mkdtempSync(path.join(tmpdir(), "jejak-migrations-"));
   cpSync(migrationsFolder, folder, { recursive: true });
 
   const journalPath = path.join(folder, "meta/_journal.json");
   const journal = journalSchema.parse(JSON.parse(readFileSync(journalPath, "utf8")));
-  const entries = journal.entries.filter(({ tag }) => tag < "0002");
+  const entries = journal.entries.filter(({ tag }) => tag < nextTag);
   writeFileSync(journalPath, JSON.stringify({ ...journal, entries }));
 
   return folder;
@@ -35,18 +37,22 @@ beforeAll(async () => {
 
   url.pathname = `/${DATABASE}`;
   pool = createDb(url.href).pool;
-  oldMigrations = copyMigrationsBeforeAuth();
+  beforeAuth = copyMigrationsBefore("0002");
+  beforeProjects = copyMigrationsBefore("0003");
+  beforeTasks = copyMigrationsBefore("0004");
 });
 afterAll(async () => {
   await pool.end();
   await admin.query(`drop database if exists ${DATABASE} with (force)`);
   await admin.end();
-  rmSync(oldMigrations, { recursive: true });
+  rmSync(beforeAuth, { recursive: true });
+  rmSync(beforeProjects, { recursive: true });
+  rmSync(beforeTasks, { recursive: true });
 });
 
-describe("migration 0002", () => {
-  it("makes the oldest user the owner and changes no entry", async () => {
-    await runMigrations(pool, oldMigrations);
+describe("migrations on a database with hours", () => {
+  it("0002 makes the oldest user the owner and changes no entry", async () => {
+    await runMigrations(pool, beforeAuth);
     await pool.query(
       "insert into users (name, created_at) values ('Newer', '2026-12-20'), ('Oldest', '2026-12-16')",
     );
@@ -56,7 +62,7 @@ describe("migration 0002", () => {
     );
     const before = await pool.query("select * from entries order by id");
 
-    await runMigrations(pool, migrationsFolder);
+    await runMigrations(pool, beforeProjects);
 
     const users = await pool.query("select name, role, is_active from users order by created_at");
     expect(users.rows).toEqual([
@@ -66,5 +72,30 @@ describe("migration 0002", () => {
     const after = await pool.query("select * from entries order by id");
     expect(before.rows).toHaveLength(2);
     expect(after.rows).toEqual(before.rows);
+  });
+
+  it("0003 only adds an empty project to each entry", async () => {
+    const before = await pool.query("select * from entries order by id");
+
+    await runMigrations(pool, beforeTasks);
+
+    const after = await pool.query("select * from entries order by id");
+    expect(before.rows).toHaveLength(2);
+    expect(after.rows).toEqual(before.rows.map((row) => ({ ...row, project_id: null })));
+  });
+
+  it("0004 only adds an empty task to each entry, in a project or not", async () => {
+    await pool.query("insert into projects (key, name) values ('SHOP', 'Shop')");
+    await pool.query(
+      `update entries set project_id = (select id from projects)
+       where user_id = (select id from users where name = 'Oldest')`,
+    );
+    const before = await pool.query("select * from entries order by id");
+
+    await runMigrations(pool, migrationsFolder);
+
+    const after = await pool.query("select * from entries order by id");
+    expect(before.rows).toHaveLength(2);
+    expect(after.rows).toEqual(before.rows.map((row) => ({ ...row, task_id: null })));
   });
 });

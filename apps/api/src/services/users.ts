@@ -4,14 +4,27 @@ import { AppError } from "@jejak/shared/errors";
 import type { Settings, SettingsPatch, Theme } from "@jejak/shared/settings";
 import { eq } from "drizzle-orm";
 
-export async function lockUser(tx: Transaction, userId: string) {
+export async function lockUser(
+  tx: Transaction,
+  userId: string,
+  strength: "update" | "no key update" = "update",
+) {
   const [user] = await tx
     .select({ email: users.email, passwordHash: users.passwordHash, isActive: users.isActive })
     .from(users)
     .where(eq(users.id, userId))
-    .for("update");
+    .for(strength);
 
   return user;
+}
+
+export async function lockActiveUser(tx: Transaction, userId: string): Promise<void> {
+  // A full lock would block assigning a task to this person and deadlock with their timer.
+  const user = await lockUser(tx, userId, "no key update");
+
+  if (!user?.isActive) {
+    throw new AppError("unauthorized", 401, "Sign in to continue");
+  }
 }
 
 function toSettings(row: UserRow | undefined): Settings {

@@ -22,7 +22,7 @@ the login release, so production changes its look only once.
 | Source | The prototype decides look and arrangement. Where it needs data that doesn't exist yet, the page keeps what it shows today. | The user chose it; empty shells would look broken. |
 | Sidebar | Shows only what works: Timesheet, Team (owner), Settings, and your name. Search, My work, Inbox and Projects appear when they are built. | No menu that leads nowhere. |
 | Addresses | `/`, `/calendar` and `/report` stay. My work takes over `/` in milestone 8. | Bookmarks keep working until there is a reason to change them. |
-| Daily target | Stays one number per person. The client dropdown and limits come with `spec-projects.md`. | They need clients. |
+| Daily target | Stays one number per person. The client dropdown and limits come in milestone 12. | They need clients. |
 | Notes | Large field, short clickable links, long notes folded. | Decided in `spec-task-manager.md`; needs no new data. 29 of the 65 real entries contain links. |
 | Font | Inter only. The Space Grotesk package is removed. | As in the prototype. |
 
@@ -96,6 +96,6 @@ the screens.
 
 ## Out of scope
 
-- My work, Inbox, Search, projects, clients, limits, board, subtasks: milestones 7–9.
-- Links in the PDF: open question 4 in `spec-task-manager.md`.
+- My work, Inbox, Search, projects, clients, limits, board, subtasks: milestones 7–9 and 12.
+- Links in the PDF: an open question in `spec-task-manager.md`.
 - New report or calendar filters: they need clients and projects.

@@ -1,20 +1,20 @@
-import { useId } from "react";
-
-import { useDebounced } from "@/lib/hooks";
-import { useTitles } from "@/lib/queries";
+import type { Task } from "@jejak/shared/tasks";
+import type { ReactNode } from "react";
 
 import { FieldError } from "./field-error";
-
-const SUGGEST_DEBOUNCE_MS = 250;
+import { WorkField } from "./work-field";
 
 type Props = {
   title: string;
   ticket: string;
   onTitle: (title: string) => void;
   onTicket: (ticket: string) => void;
+  onPickTask?: (task: Task) => void;
+  onPickFree?: () => void;
   titleLabel: string;
   errors: Record<string, string>;
   idPrefix: string;
+  projectField?: ReactNode;
 };
 
 export function TitleFields({
@@ -22,65 +22,59 @@ export function TitleFields({
   ticket,
   onTitle,
   onTicket,
+  onPickTask,
+  onPickFree,
   titleLabel,
   errors,
   idPrefix,
+  projectField,
 }: Props) {
-  const listId = useId();
-  const query = useDebounced(title.trim(), SUGGEST_DEBOUNCE_MS);
-  const suggestions = useTitles(query).data ?? [];
-
-  const changeTitle = (value: string) => {
+  const changeTitle = (value: string, pastTicket: string) => {
     onTitle(value);
-    const match = suggestions.find((suggestion) => suggestion.title === value);
 
-    if (match?.ticket && !ticket) {
-      onTicket(match.ticket);
+    if (pastTicket && !ticket) {
+      onTicket(pastTicket);
     }
   };
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
+    <>
       <div>
         <label htmlFor={`${idPrefix}-title`} className="label">
           {titleLabel}
         </label>
-        <input
+        <WorkField
           id={`${idPrefix}-title`}
-          className="field"
-          list={listId}
-          autoComplete="off"
-          placeholder="e.g. Fix checkout total"
+          placeholder={onPickTask ? "Search a task, or type anything" : "e.g. Fix checkout total"}
           value={title}
-          onChange={(event) => changeTitle(event.target.value)}
-          aria-invalid={Boolean(errors.title)}
-          aria-describedby={errors.title ? `${idPrefix}-title-error` : undefined}
+          onValue={changeTitle}
+          onPickTask={onPickTask}
+          onPickFree={onPickFree}
+          suggestsPastTitles
+          isInvalid={Boolean(errors.title)}
+          errorId={`${idPrefix}-title-error`}
         />
-        <datalist id={listId}>
-          {suggestions.map((suggestion) => (
-            <option key={`${suggestion.title}|${suggestion.ticket ?? ""}`} value={suggestion.title}>
-              {suggestion.ticket ?? ""}
-            </option>
-          ))}
-        </datalist>
         <FieldError id={`${idPrefix}-title-error`} message={errors.title} />
       </div>
-      <div>
-        <label htmlFor={`${idPrefix}-ticket`} className="label">
-          Ticket <span className="font-normal text-muted">(optional)</span>
-        </label>
-        <input
-          id={`${idPrefix}-ticket`}
-          className="field"
-          autoComplete="off"
-          placeholder="BSK-123"
-          value={ticket}
-          onChange={(event) => onTicket(event.target.value)}
-          aria-invalid={Boolean(errors.ticket)}
-          aria-describedby={errors.ticket ? `${idPrefix}-ticket-error` : undefined}
-        />
-        <FieldError id={`${idPrefix}-ticket-error`} message={errors.ticket} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {projectField}
+        <div>
+          <label htmlFor={`${idPrefix}-ticket`} className="label">
+            Ticket <span className="font-normal text-muted">(optional)</span>
+          </label>
+          <input
+            id={`${idPrefix}-ticket`}
+            className="field"
+            autoComplete="off"
+            placeholder="ACME-123"
+            value={ticket}
+            onChange={(event) => onTicket(event.target.value)}
+            aria-invalid={Boolean(errors.ticket)}
+            aria-describedby={errors.ticket ? `${idPrefix}-ticket-error` : undefined}
+          />
+          <FieldError id={`${idPrefix}-ticket-error`} message={errors.ticket} />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

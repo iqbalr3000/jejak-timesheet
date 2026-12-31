@@ -1,10 +1,11 @@
 import { AppError } from "@jejak/shared/errors";
+import { taskRefInput } from "@jejak/shared/task-ref";
 import { validator } from "hono/validator";
 import { z } from "zod";
 
-export function idParam(notFoundMessage: string) {
+function matchingParam(schema: z.ZodType<string>, notFoundMessage: string) {
   return validator("param", (params: Record<string, string>) => {
-    const id = z.uuid().safeParse(params.id);
+    const id = schema.safeParse(params.id);
 
     if (!id.success) {
       throw new AppError("not_found", 404, notFoundMessage);
@@ -12,4 +13,12 @@ export function idParam(notFoundMessage: string) {
 
     return { id: id.data };
   });
+}
+
+export function idParam(notFoundMessage: string) {
+  return matchingParam(z.uuid(), notFoundMessage);
+}
+
+export function taskRefParam(notFoundMessage: string) {
+  return matchingParam(taskRefInput, notFoundMessage);
 }

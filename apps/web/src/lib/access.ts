@@ -4,6 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 
 import { hasErrorCode } from "./api";
 import { fetchSettings, SETTINGS_KEY } from "./queries";
+import { forgetUnsavedTexts } from "./unsaved-text";
 
 export type Access = "signed_in" | "signed_out" | "setup_required" | "unknown";
 
@@ -39,6 +40,7 @@ export function safeRedirectPath(value: string | undefined): string {
 
 export function switchAccount(queryClient: QueryClient, settings: Settings): void {
   queryClient.clear();
+  forgetUnsavedTexts();
   queryClient.setQueryData(SETTINGS_KEY, settings);
 }
 

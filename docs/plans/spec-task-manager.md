@@ -6,9 +6,10 @@ related: [overview.md, roadmap.md, spec-auth.md, spec-projects.md, spec-tasks.md
 
 # Spec — Jejak as a task manager
 
-Notes from the prototype rounds on 2026-12-31. This is not ready to build from: the open
-questions below come first, then `spec-tasks.md` and `spec-projects.md` are rewritten and
-this file is split into them. Where this file and those specs disagree, this file wins.
+Notes from the prototype rounds on 2026-12-31, and the direction behind the task manager steps.
+Projects and clients are specced in `spec-projects.md`, tasks in `spec-tasks.md`, and limits and the
+Time tab in `spec-limits.md`; those specs win where they differ from this file. What is still only
+here: comments and Inbox, and Claude input. Each gets its own spec before it is built.
 
 Prototype the user chose: https://claude.ai/artifact/3FW3F1mq4gBw53arVmQFpc
 
@@ -35,6 +36,12 @@ of the app. First users: the owner, and possibly their team.
 | Notes | Large, multi-line fields. | See Findings. |
 | Many clients | The timesheet keeps its shape however many clients there are. | Two clients in the sample data hid the problem. |
 | Claude | Creating tasks and subtasks also works through Claude, next to logging time. | Extends what `log-time` does today. |
+| Build order | Projects and clients; tasks, My work and search; limits and the Time tab; comments and Inbox; Claude input. | Tasks are what the app misses most. Until the limits step, progress uses the single daily target. |
+| Statuses | Four fixed ones, as in the prototype. | Custom ones only if they turn out to be needed. |
+| Issue and pull request links | In the task's description, shortened. No Links section for now. | Enough for now. |
+| Inactive people | Can't be given a new task. Tasks they already have stay editable. | Deactivating someone must not lock their tasks. |
+| Changed limit | Applies from the day it is changed. | Past months keep their status. The prototype still re-rates the past. |
+| Calendar | Keeps "25m short" next to "+10m over". | Light days stand out before a report goes out. |
 
 ## Findings
 
@@ -50,28 +57,8 @@ of the app. First users: the owner, and possibly their team.
 
 ## Behavior shown in the prototype
 
-The user accepted the prototype as a whole. These rules came with it.
-
-**Subtasks**
-- One level only. A subtask has its own number, status and timer.
-- The board shows parents only, with progress such as 2/5. Subtasks appear in the List tab, on
-  the parent, and in the assignee's My work.
-- A parent's time includes its subtasks. The label says "Time spent, with subtasks".
-- Starting a timer on a subtask moves it, and a parent that hasn't started, to In progress.
-- When the last subtask is done, Jejak offers to close the parent. It never closes it by itself.
-- Closing a parent with open subtasks asks: mark all as done, or keep it open.
-- Reopening a subtask, or adding one, reopens a finished parent.
-- Without its own client ticket, a subtask uses its parent's.
-- In the report a subtask reads "Login: Form validation".
-
-**Tasks**
-- Fields: title, description, status, assignee, priority, due date, labels, client ticket.
-- New task: subtasks are rows, each with its own assignee and date. Enter adds the next row, and
-  a pasted list becomes several rows. An unfinished draft is kept.
-- Quick add in a board column: title, Enter.
-- Assignee, status and a subtask's date change directly in the row.
-- Undo is offered after changing a status, assignee, date, timer or time entry. Deleting a task
-  asks first and can't be undone. Its hours stay.
+The user accepted the prototype as a whole. These rules came with it. The rules for tasks and
+subtasks are in `spec-tasks.md`.
 
 **Working together**
 - Comments with @mentions, and the task's history in the same list.
@@ -84,7 +71,7 @@ The user accepted the prototype as a whole. These rules came with it.
 - The owner sets limits on the Team page. Everyone sees their own in Settings.
 - Going over is shown as "+35m over" in amber. The timer keeps running.
 - Limits don't apply on days off or outside a person's work days.
-- This replaces "Counts toward the daily target" in `spec-projects.md`.
+- Limits replace the single daily target in Settings.
 
 **Who sees hours**
 - As in `spec-auth.md`: a member sees their own hours, the owner sees everyone's. A task's total
@@ -157,32 +144,16 @@ Proposed in chat. The user asked for the wider scope; the details below are not 
 
 ## Open questions
 
-Each has a proposal. None is confirmed yet.
+Each has a proposal. None is confirmed yet, and none holds up projects or tasks.
 
-1. A changed limit applies from the day it is changed, so past months keep their status. The
-   prototype still re-rates the past.
-2. The calendar keeps "25m short" next to "+10m over", to spot light days before a report goes
-   out. It would go if the limit is purely a maximum.
-3. A task gets a Links section for its issue and pull requests, instead of pasting them into
-   every note.
-4. Links in the PDF are shortened and clickable. The CSV has full addresses.
-5. Claude runs a single clear command at once. It asks before logging or changing time, creating
+1. Links in the PDF are shortened and clickable. The CSV has full addresses.
+2. Claude runs a single clear command at once. It asks before logging or changing time, creating
    several tasks, or deleting. Today it asks before every change.
-6. Claude Code is supported first. An MCP server for the desktop and phone apps comes later.
-7. Custom statuses per project stay as in `spec-tasks.md`. The prototype shows four fixed ones.
-8. The public release comes after comments and Inbox.
-9. Settled in `spec-auth.md`: a reset link stops working when its account is deactivated, and an
-   inactive account can't use one.
-10. `spec-tasks.md`: only a new assignment to an inactive person is rejected. A task that already
-    has one can still be edited.
+3. Claude Code is supported first. An MCP server for the desktop and phone apps comes later.
+4. The public release comes after comments and Inbox.
 
 ## Next steps
 
-1. Go through the open questions.
-2. Rewrite `spec-tasks.md`: subtasks, priority, labels, My work, search, the new shell and theme.
-3. Rewrite `spec-projects.md`: clients, limits per person and client, the Time tab.
-4. Adjust `spec-auth.md`: question 9, where Team and Settings live, screens in the new
-   theme.
-5. Write new specs for comments and Inbox, and for Claude input.
+Specs still to write, each before its step: comments and Inbox, Claude input.
 
 Not checked: the prototype in Safari, Firefox, on a real phone, or with a screen reader.

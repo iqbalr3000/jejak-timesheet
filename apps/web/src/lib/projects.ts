@@ -1,0 +1,70 @@
+import { type EntryFilter, NO_PROJECT } from "@jejak/shared/entries";
+import type { Client, Project } from "@jejak/shared/projects";
+
+const DOT_COLORS = [
+  "bg-blue-600",
+  "bg-orange-700",
+  "bg-purple-700",
+  "bg-teal-700",
+  "bg-pink-700",
+  "bg-yellow-700",
+  "bg-indigo-700",
+  "bg-lime-700",
+];
+
+export function projectDotColor(projects: Project[], projectId: string): string {
+  const position = Math.max(
+    0,
+    projects.findIndex((project) => project.id === projectId),
+  );
+
+  return DOT_COLORS[position % DOT_COLORS.length] ?? "bg-muted";
+}
+
+export function openProjectId(projects: Project[], projectId: string | null): string | null {
+  const project = projects.find((item) => item.id === projectId);
+  return project && !project.archivedAt ? project.id : null;
+}
+
+export function clientsOf(projects: Project[]): Client[] {
+  const byId = new Map(
+    projects.flatMap(({ client }) => (client ? [[client.id, client] as const] : [])),
+  );
+
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export type ProjectGroup = { client: Client | null; projects: Project[] };
+
+export function groupByClient(projects: Project[]): ProjectGroup[] {
+  const groups: ProjectGroup[] = clientsOf(projects).map((client) => ({
+    client,
+    projects: projects.filter((project) => project.client?.id === client.id),
+  }));
+  const withoutClient = projects.filter((project) => !project.client);
+
+  return withoutClient.length > 0 ? [...groups, { client: null, projects: withoutClient }] : groups;
+}
+
+export function knownFilter(projects: Project[], { project, client }: EntryFilter): EntryFilter {
+  if (project && (project === NO_PROJECT || projects.some((item) => item.id === project))) {
+    return { project };
+  }
+
+  if (client && projects.some((item) => item.client?.id === client)) {
+    return { client };
+  }
+
+  return {};
+}
+
+export function reportSubject(projects: Project[], filter: EntryFilter): string[] {
+  const project = projects.find((item) => item.id === filter.project);
+  const client = filter.client
+    ? clientsOf(projects).find((item) => item.id === filter.client)
+    : project?.client;
+
+  return [project?.name, client && `for ${client.name}`].filter(
+    (part) => part !== undefined && part !== null,
+  );
+}

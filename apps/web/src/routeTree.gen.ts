@@ -14,10 +14,14 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppCalendarRouteImport } from './routes/_app/calendar'
+import { Route as AppDayRouteImport } from './routes/_app/day'
 import { Route as AppReportRouteImport } from './routes/_app/report'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects.index'
+import { Route as AppProjectsKeyRouteImport } from './routes/_app/projects.$key'
+import { Route as AppTasksRefRouteImport } from './routes/_app/tasks.$ref'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -43,6 +47,11 @@ const AppCalendarRoute = AppCalendarRouteImport.update({
   path: '/calendar',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDayRoute = AppDayRouteImport.update({
+  id: '/day',
+  path: '/day',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppReportRoute = AppReportRouteImport.update({
   id: '/report',
   path: '/report',
@@ -63,26 +72,49 @@ const InviteTokenRoute = InviteTokenRouteImport.update({
   path: '/invite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProjectsKeyRoute = AppProjectsKeyRouteImport.update({
+  id: '/projects/$key',
+  path: '/projects/$key',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTasksRefRoute = AppTasksRefRouteImport.update({
+  id: '/tasks/$ref',
+  path: '/tasks/$ref',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/calendar': typeof AppCalendarRoute
+  '/day': typeof AppDayRoute
   '/report': typeof AppReportRoute
   '/settings': typeof AppSettingsRoute
   '/team': typeof AppTeamRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/projects/$key': typeof AppProjectsKeyRoute
+  '/tasks/$ref': typeof AppTasksRefRoute
+  '/projects/': typeof AppProjectsIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/calendar': typeof AppCalendarRoute
+  '/day': typeof AppDayRoute
   '/report': typeof AppReportRoute
   '/settings': typeof AppSettingsRoute
   '/team': typeof AppTeamRoute
   '/invite/$token': typeof InviteTokenRoute
   '/': typeof AppIndexRoute
+  '/projects/$key': typeof AppProjectsKeyRoute
+  '/tasks/$ref': typeof AppTasksRefRoute
+  '/projects': typeof AppProjectsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -90,11 +122,15 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/_app/calendar': typeof AppCalendarRoute
+  '/_app/day': typeof AppDayRoute
   '/_app/report': typeof AppReportRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/team': typeof AppTeamRoute
   '/invite/$token': typeof InviteTokenRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/projects/$key': typeof AppProjectsKeyRoute
+  '/_app/tasks/$ref': typeof AppTasksRefRoute
+  '/_app/projects/': typeof AppProjectsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -103,31 +139,43 @@ export interface FileRouteTypes {
     | '/login'
     | '/setup'
     | '/calendar'
+    | '/day'
     | '/report'
     | '/settings'
     | '/team'
     | '/invite/$token'
+    | '/projects/$key'
+    | '/tasks/$ref'
+    | '/projects/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
     | '/setup'
     | '/calendar'
+    | '/day'
     | '/report'
     | '/settings'
     | '/team'
     | '/invite/$token'
     | '/'
+    | '/projects/$key'
+    | '/tasks/$ref'
+    | '/projects'
   id:
     | '__root__'
     | '/_app'
     | '/login'
     | '/setup'
     | '/_app/calendar'
+    | '/_app/day'
     | '/_app/report'
     | '/_app/settings'
     | '/_app/team'
     | '/invite/$token'
     | '/_app/'
+    | '/_app/projects/$key'
+    | '/_app/tasks/$ref'
+    | '/_app/projects/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -174,6 +222,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCalendarRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/day': {
+      id: '/_app/day'
+      path: '/day'
+      fullPath: '/day'
+      preLoaderRoute: typeof AppDayRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/report': {
       id: '/_app/report'
       path: '/report'
@@ -202,23 +257,52 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/projects/': {
+      id: '/_app/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof AppProjectsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$key': {
+      id: '/_app/projects/$key'
+      path: '/projects/$key'
+      fullPath: '/projects/$key'
+      preLoaderRoute: typeof AppProjectsKeyRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tasks/$ref': {
+      id: '/_app/tasks/$ref'
+      path: '/tasks/$ref'
+      fullPath: '/tasks/$ref'
+      preLoaderRoute: typeof AppTasksRefRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
   AppCalendarRoute: typeof AppCalendarRoute
+  AppDayRoute: typeof AppDayRoute
   AppReportRoute: typeof AppReportRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppProjectsKeyRoute: typeof AppProjectsKeyRoute
+  AppTasksRefRoute: typeof AppTasksRefRoute
+  AppProjectsIndexRoute: typeof AppProjectsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppCalendarRoute: AppCalendarRoute,
+  AppDayRoute: AppDayRoute,
   AppReportRoute: AppReportRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
+  AppProjectsKeyRoute: AppProjectsKeyRoute,
+  AppTasksRefRoute: AppTasksRefRoute,
+  AppProjectsIndexRoute: AppProjectsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

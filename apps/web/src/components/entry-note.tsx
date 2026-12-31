@@ -16,6 +16,18 @@ function NoteLink({ url, label }: { url: string; label: string }) {
   );
 }
 
+export function NoteLinks({ note }: { note: string }) {
+  const links = noteLinks(note);
+
+  return links.length === 0 ? null : (
+    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+      {links.map((link) => (
+        <NoteLink key={link.url} url={link.url} label={link.label} />
+      ))}
+    </div>
+  );
+}
+
 function NoteText({ note, isFolded }: { note: string; isFolded: boolean }) {
   let position = 0;
 
@@ -47,13 +59,7 @@ export function EntryNote({ note }: { note: string }) {
   return (
     <>
       <NoteText note={isOpen ? note : textWithoutLinkLines(note)} isFolded={!isOpen} />
-      {!isOpen && (
-        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-          {noteLinks(note).map((link) => (
-            <NoteLink key={link.url} url={link.url} label={link.label} />
-          ))}
-        </div>
-      )}
+      {!isOpen && <NoteLinks note={note} />}
       <button
         type="button"
         className="min-h-9 cursor-pointer font-medium text-muted hover:text-ink pointer-coarse:min-h-11"

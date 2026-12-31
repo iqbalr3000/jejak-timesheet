@@ -2,6 +2,7 @@ import { type DayOff, dayOffSchema } from "@jejak/shared/days-off";
 import {
   dayTotalSchema,
   type Entry,
+  type EntryFilter,
   entrySchema,
   timerStartResponseSchema,
   titleSuggestionSchema,
@@ -12,14 +13,18 @@ import { z } from "zod";
 
 import { apiFetch } from "./api";
 import type { DateRange } from "./dates";
+import { rememberProject } from "./project-choice";
 
 export const noContent = z.undefined();
 export const SETTINGS_KEY = ["settings"];
+export const TASKS_KEY = ["tasks"];
 
 export type EntryDraft = {
   title: string;
   ticket: string;
   note: string;
+  projectId: string | null;
+  taskId?: string | null;
   startedAt: string;
   endedAt: string;
 };
@@ -46,11 +51,16 @@ export function useUpdateSettings() {
   });
 }
 
-export function useEntries(range: DateRange) {
+export function entriesSearch(range: DateRange, filter: EntryFilter = {}): string {
+  return new URLSearchParams({ ...range, ...filter }).toString();
+}
+
+export function useEntries(range: DateRange, filter: EntryFilter = {}) {
+  const search = entriesSearch(range, filter);
+
   return useQuery({
-    queryKey: ["entries", range.from, range.to],
-    queryFn: () =>
-      apiFetch(`/entries?from=${range.from}&to=${range.to}`, { schema: z.array(entrySchema) }),
+    queryKey: ["entries", search],
+    queryFn: () => apiFetch(`/entries?${search}`, { schema: z.array(entrySchema) }),
   });
 }
 
@@ -108,24 +118,30 @@ export function useTitles(query: string) {
   });
 }
 
-function useInvalidateTracking() {
+export function useInvalidateTracking() {
   const queryClient = useQueryClient();
 
   return () =>
     Promise.all(
-      ["entries", "days", "timer", "titles"].map((key) =>
-        queryClient.invalidateQueries({ queryKey: [key] }),
+      [["entries"], ["days"], ["timer"], ["titles"], TASKS_KEY].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
       ),
     );
 }
+
+export type TimerStart =
+  Pick<EntryDraft, "title" | "ticket" | "note" | "projectId"> | { taskId: string; note: string };
 
 export function useStartTimer() {
   const invalidate = useInvalidateTracking();
 
   return useMutation({
-    mutationFn: (input: { title: string; ticket: string; note: string }) =>
+    mutationFn: (input: TimerStart) =>
       apiFetch("/timer/start", { method: "POST", body: input, schema: timerStartResponseSchema }),
-    onSuccess: invalidate,
+    onSuccess: ({ started }) => {
+      rememberProject(started.projectId);
+      return invalidate();
+    },
   });
 }
 
@@ -143,18 +159,28 @@ export function useStopTimer() {
   });
 }
 
+export type NewEntry =
+  EntryDraft | (Pick<EntryDraft, "note" | "startedAt" | "endedAt"> & { taskId: string });
+
 export function useCreateEntry() {
   const invalidate = useInvalidateTracking();
 
   return useMutation({
-    mutationFn: (draft: EntryDraft) =>
+    mutationFn: (draft: NewEntry) =>
       apiFetch("/entries", { method: "POST", body: draft, schema: entrySchema }),
     onSuccess: invalidate,
   });
 }
 
 export function usePatchEntry() {
-  const invalidate = useInvalidateTracking();
+  const queryClient = useQueryClient();
+  const invalidateAll = useInvalidateTracking();
+  const invalidate = (_saved: Entry, { patch }: { patch: Partial<EntryDraft> }) =>
+    Object.keys(patch).every((field) => field === "note")
+      ? Promise.all(
+          [["entries"], ["timer"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+        )
+      : invalidateAll();
 
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: Partial<EntryDraft> }) =>

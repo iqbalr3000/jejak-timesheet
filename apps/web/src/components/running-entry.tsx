@@ -13,6 +13,7 @@ import { useDebounced } from "@/lib/hooks";
 import { followRunningEntry, noteLeftBehind, noteToSave, type RunningNote } from "@/lib/note-sync";
 import { usePatchEntry, useRunningTimer, useStopTimer } from "@/lib/queries";
 
+import { useAnnounceStop } from "./announce-stop";
 import { useToast } from "./toast";
 
 const NOTE_SAVE_DEBOUNCE_MS = 500;
@@ -37,14 +38,34 @@ export function RunningEntryProvider({ children }: { children: ReactNode }) {
   const patch = usePatchEntry();
   const stopTimer = useStopTimer();
   const toast = useToast();
+  const announceStop = useAnnounceStop();
   const { mutateAsync: patchEntry } = patch;
+  const saving = useRef<{ entryId: string; note: string; done: Promise<void> } | null>(null);
 
   const save = useCallback(
-    async (entryId: string, note: string) => {
-      await patchEntry({ id: entryId, patch: { note } });
-      setNoteState((current) =>
-        current?.entryId === entryId ? { ...current, synced: note } : current,
-      );
+    (entryId: string, note: string): Promise<void> => {
+      const current = saving.current;
+
+      if (current?.entryId === entryId && current.note === note) {
+        return current.done;
+      }
+
+      const send = async () => {
+        try {
+          await patchEntry({ id: entryId, patch: { note } });
+          setNoteState((state) =>
+            state?.entryId === entryId ? { ...state, synced: note } : state,
+          );
+        } finally {
+          if (saving.current?.done === done) {
+            saving.current = null;
+          }
+        }
+      };
+      const done = send();
+      saving.current = { entryId, note, done };
+
+      return done;
     },
     [patchEntry],
   );
@@ -79,11 +100,14 @@ export function RunningEntryProvider({ children }: { children: ReactNode }) {
     }
   }, [debouncedNote, noteState, saveInBackground]);
 
-  const saveNote = async () => {
-    if (noteState && noteState.local !== noteState.synced) {
-      await save(noteState.entryId, noteState.local);
+  // An Undo offered earlier calls this later, so it reads the note of that moment.
+  const saveNote = useCallback(async () => {
+    const current = latestNote.current;
+
+    if (current && current.local !== current.synced) {
+      await save(current.entryId, current.local);
     }
-  };
+  }, [save]);
 
   const stop = () =>
     saveNote()
@@ -91,7 +115,7 @@ export function RunningEntryProvider({ children }: { children: ReactNode }) {
       .then((entry) => {
         const endedAt = new Date(entry.endedAt ?? entry.startedAt);
         const minutes = minutesBetween(new Date(entry.startedAt), endedAt);
-        toast({ message: `Stopped “${entry.title}” · ${formatDuration(minutes)}` });
+        announceStop(entry, `Stopped “${entry.title}” · ${formatDuration(minutes)}`);
       })
       .catch((error: Error) => toast({ message: error.message }));
 

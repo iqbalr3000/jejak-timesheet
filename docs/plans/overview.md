@@ -7,7 +7,7 @@ range. It runs with Docker, locally or on a public address. People sign in with 
 an owner invites members, and every row is scoped by `user_id`.
 
 Direction agreed on 2026-12-31: an open source, self-hosted task manager and timesheet for a
-team, one install per team (milestones 6–8 in the roadmap).
+team, one install per team (milestones 6–12 in the roadmap).
 
 ## Stack
 
@@ -25,11 +25,13 @@ team, one install per team (milestones 6–8 in the roadmap).
   - `spec-report.md`: report page, CSV, PDF via print
   - `spec-claude-input.md`: `docs/API.md` and the `log-time` skill
   - `spec-days-off.md`: days off, report without hours per ticket, production rollout
-  - `spec-task-manager.md`: draft, the newest direction: tasks at the center, subtasks, limits per
-    client, new layout and theme, wider Claude input
   - `spec-auth.md`: login, team, roles, public address, API tokens
-  - `spec-projects.md`: projects on entries, report per project, daily target (not built yet)
-  - `spec-tasks.md`: tasks, board, custom statuses, timer from a task (not built yet)
+  - `spec-look.md`: theme, sidebar, timer bar and notes from the chosen prototype
+  - `spec-projects.md`: projects and clients, report per client or project
+  - `spec-tasks.md`: tasks, subtasks, board, list, My work, search, timer from a task
+  - `spec-limits.md`: daily limits per person and client, Time tab, hours and reports per person
+  - `spec-task-manager.md`: the direction behind these steps, and notes for the later ones:
+    comments and Inbox, wider Claude input
 - Status and log: `docs/plans/roadmap.md`
 - Prototype for the task manager, chosen on 2026-12-31:
   https://claude.ai/artifact/3FW3F1mq4gBw53arVmQFpc

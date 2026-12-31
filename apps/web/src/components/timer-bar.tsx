@@ -1,30 +1,33 @@
 import type { Entry } from "@jejak/shared/entries";
 import type { Settings } from "@jejak/shared/settings";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import { isWorkDay, todayIn } from "@/lib/dates";
 import { totalMinutes } from "@/lib/day-total";
 import { formatElapsed } from "@/lib/format";
-import { useDebounced, useNow } from "@/lib/hooks";
+import { useNow } from "@/lib/hooks";
+import { useProjectChoice } from "@/lib/project-choice";
 import {
+  type TimerStart,
   useDaysOff,
   useEntries,
   useRunningTimer,
   useSettings,
-  useStartTimer,
-  useTitles,
 } from "@/lib/queries";
 import { validateTitleAndTicket } from "@/lib/validation";
 
+import { EntryTitle } from "./entry-title";
 import { EditIcon, PlayIcon, StopIcon } from "./icons";
 import { Modal } from "./modal";
 import { NoteField } from "./note-field";
 import { TargetStatus } from "./progress";
+import { ProjectPicker } from "./project-picker";
 import { useRunningEntry } from "./running-entry";
+import { useTimerActions } from "./timer-actions";
 import { useToast } from "./toast";
+import { WorkField } from "./work-field";
 
-const SUGGEST_DEBOUNCE_MS = 250;
 const NOTE_TITLE_ID = "bar-note-title";
 const barClass =
   "flex min-h-14 items-center gap-2.5 border-t border-line px-3.5 py-2 sm:px-5 print:hidden";
@@ -85,23 +88,41 @@ function RunningBar({ running, settings }: { running: Entry; settings: Settings 
       <span className="text-lg font-semibold tabular-nums">
         {formatElapsed(new Date(running.startedAt), now)}
       </span>
-      {running.ticket && <span className="chip max-sm:hidden">{running.ticket}</span>}
-      <Link to="/" className="min-w-0 truncate font-medium hover:underline">
-        {running.title}
-      </Link>
+      {running.taskKey && (
+        <span className="flex-none text-sm text-muted tabular-nums max-sm:hidden">
+          {running.taskKey}
+        </span>
+      )}
+      <span className="min-w-0 truncate font-medium">
+        {running.taskKey ? (
+          <EntryTitle entry={running} />
+        ) : (
+          <Link to="/day" className="hover:underline">
+            {running.title}
+          </Link>
+        )}
+      </span>
       <span className="flex-none tabular-nums max-desk:hidden">
         <TimeLeftToday settings={settings} now={now} />
       </span>
       <button
         type="button"
-        className="btn ml-auto min-w-0 font-normal max-sm:min-w-11 max-sm:flex-none sm:max-w-80"
+        className="btn min-w-0 justify-start font-normal max-sm:ml-auto max-sm:min-w-11 max-sm:flex-none max-sm:justify-center sm:flex-[0_1_320px]"
         aria-label={firstLine ? `Edit note: ${firstLine}` : "Add a note"}
         onClick={() => setIsEditingNote(true)}
       >
-        <EditIcon />
+        <span className="sm:hidden">
+          <EditIcon />
+        </span>
         <span className="truncate max-sm:hidden">{firstLine ?? "Add a note"}</span>
       </button>
-      <Modal titleId={NOTE_TITLE_ID} isOpen={isEditingNote} onClose={closeNote} isWide>
+      <Modal
+        titleId={NOTE_TITLE_ID}
+        isOpen={isEditingNote}
+        onClose={closeNote}
+        isWide
+        closesOnBackdrop
+      >
         <div className="grid gap-4 p-5">
           <h2 id={NOTE_TITLE_ID} className="text-xl wrap-anywhere">
             {running.title}
@@ -141,37 +162,34 @@ function TimeLeftToday({ settings, now }: { settings: Settings; now: Date }) {
 }
 
 function StartBar() {
-  const listId = useId();
   const [title, setTitle] = useState("");
   const [ticket, setTicket] = useState("");
   const [error, setError] = useState<string>();
-  const query = useDebounced(title.trim(), SUGGEST_DEBOUNCE_MS);
-  const suggestions = useTitles(query).data ?? [];
-  const start = useStartTimer();
+  const { projectId, pickProject } = useProjectChoice();
+  const { startTimer, isStarting } = useTimerActions();
   const toast = useToast();
 
-  const changeTitle = (value: string) => {
+  const changeTitle = (value: string, pastTicket: string) => {
     setTitle(value);
-    setTicket(suggestions.find((suggestion) => suggestion.title === value)?.ticket ?? "");
+    setTicket(pastTicket);
     setError(undefined);
+  };
+
+  const start = (input: TimerStart) =>
+    void startTimer(input).catch((failure: Error) => toast({ message: failure.message }));
+
+  const startTyped = () => {
+    const found = validateTitleAndTicket(title, ticket).title;
+    setError(found);
+
+    if (!found) {
+      start({ title, ticket, note: "", projectId });
+    }
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const found = validateTitleAndTicket(title, ticket).title;
-    setError(found);
-
-    if (found) {
-      return;
-    }
-
-    start.mutate(
-      { title, ticket, note: "" },
-      {
-        onSuccess: ({ started }) => toast({ message: `Started “${started.title}”` }),
-        onError: (failure) => toast({ message: failure.message }),
-      },
-    );
+    startTyped();
   };
 
   return (
@@ -181,32 +199,25 @@ function StartBar() {
       aria-label="Start timer"
       className={`${barClass} bg-surface`}
     >
-      <button
-        type="submit"
-        className="btn btn-icon"
-        aria-label="Start timer"
-        disabled={start.isPending}
-      >
+      <button type="submit" className="btn btn-icon" aria-label="Start timer" disabled={isStarting}>
         <PlayIcon />
       </button>
-      <input
-        className="field max-w-130"
-        list={listId}
-        autoComplete="off"
-        aria-label="What are you working on?"
-        placeholder="What are you working on?"
-        value={title}
-        onChange={(event) => changeTitle(event.target.value)}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? "bar-title-error" : undefined}
-      />
-      <datalist id={listId}>
-        {suggestions.map((suggestion) => (
-          <option key={`${suggestion.title}|${suggestion.ticket ?? ""}`} value={suggestion.title}>
-            {suggestion.ticket ?? ""}
-          </option>
-        ))}
-      </datalist>
+      <div className="flex min-w-0 max-w-130 flex-1">
+        <WorkField
+          id="bar-title"
+          ariaLabel="What are you working on?"
+          placeholder="What are you working on?"
+          value={title}
+          onValue={changeTitle}
+          onPickTask={(task) => start({ taskId: task.id, note: "" })}
+          onPickFree={startTyped}
+          suggestsPastTitles
+          isInvalid={Boolean(error)}
+          errorId="bar-title-error"
+          opensUp
+        />
+      </div>
+      <ProjectPicker id="bar-project" projectId={projectId} onPick={pickProject} isCompact />
       {error && (
         <p id="bar-title-error" role="alert" className="text-sm text-danger">
           {error}

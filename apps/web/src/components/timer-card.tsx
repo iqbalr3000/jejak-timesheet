@@ -2,12 +2,18 @@ import type { Entry } from "@jejak/shared/entries";
 import { type FormEvent, useState } from "react";
 
 import { formatElapsed, startedLabel } from "@/lib/format";
-import { useStartTimer } from "@/lib/queries";
+import { useProjectChoice } from "@/lib/project-choice";
+import type { TimerStart } from "@/lib/queries";
+import { dropText, keepText, TIMER_NOTE, unsavedText } from "@/lib/unsaved-text";
 import { validateTitleAndTicket } from "@/lib/validation";
 
+import { EntryTitle } from "./entry-title";
 import { PlayIcon, StopIcon } from "./icons";
 import { NoteField } from "./note-field";
+import { ProjectLabel } from "./project-label";
+import { ProjectPicker } from "./project-picker";
 import { useRunningEntry } from "./running-entry";
+import { useTimerActions } from "./timer-actions";
 import { TitleFields } from "./title-fields";
 import { useToast } from "./toast";
 
@@ -37,32 +43,34 @@ export function TimerCard({ running, now, timeZone, onSwitch }: Props) {
 function StartTimerForm() {
   const [title, setTitle] = useState("");
   const [ticket, setTicket] = useState("");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(() => unsavedText(TIMER_NOTE) ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const start = useStartTimer();
+  const { projectId, pickProject } = useProjectChoice();
+  const { startTimer, isStarting } = useTimerActions();
   const toast = useToast();
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const typeNote = (text: string) => {
+    setNote(text);
+    keepText(TIMER_NOTE, text);
+  };
+
+  const start = (input: TimerStart) =>
+    void startTimer(input)
+      .then(() => dropText(TIMER_NOTE))
+      .catch((error: Error) => toast({ message: error.message }));
+
+  const startTyped = () => {
     const found = validateTitleAndTicket(title, ticket);
     setErrors(found);
 
-    if (Object.keys(found).length > 0) {
-      return;
+    if (Object.keys(found).length === 0) {
+      start({ title, ticket, note, projectId });
     }
+  };
 
-    start.mutate(
-      { title, ticket, note },
-      {
-        onSuccess: ({ started }) => {
-          toast({ message: `Started “${started.title}”` });
-          setTitle("");
-          setTicket("");
-          setNote("");
-        },
-        onError: (error) => toast({ message: error.message }),
-      },
-    );
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    startTyped();
   };
 
   return (
@@ -79,7 +87,12 @@ function StartTimerForm() {
         ticket={ticket}
         onTitle={setTitle}
         onTicket={setTicket}
+        onPickTask={(task) => start({ taskId: task.id, note })}
+        onPickFree={startTyped}
         errors={errors}
+        projectField={
+          <ProjectPicker id="timer-project" projectId={projectId} onPick={pickProject} />
+        }
       />
       <div>
         <label htmlFor="timer-note" className="label">
@@ -89,15 +102,17 @@ function StartTimerForm() {
           id="timer-note"
           className="field field-note min-h-28!"
           value={note}
-          onChange={(event) => setNote(event.target.value)}
+          onChange={(event) => typeNote(event.target.value)}
         />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className="btn btn-primary" disabled={start.isPending}>
+        <button type="submit" className="btn btn-primary" disabled={isStarting}>
           <PlayIcon />
-          {start.isPending ? "Starting…" : "Start timer"}
+          {isStarting ? "Starting…" : "Start timer"}
         </button>
-        <span className="text-muted">Past tasks autocomplete with their ticket.</span>
+        <span className="text-muted">
+          Picking a task starts it right away, with its project and ticket.
+        </span>
       </div>
     </form>
   );
@@ -117,15 +132,20 @@ function RunningTimer({ running, now, timeZone, onSwitch }: Required<Props> & { 
   return (
     <section
       aria-label="Running timer"
-      className="mb-7 grid gap-3 rounded-card border border-accent bg-accent-soft p-4"
+      className="mb-7 grid grid-cols-1 gap-3 rounded-card border border-accent bg-accent-soft p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             {running.ticket && <span className="chip">{running.ticket}</span>}
-            <h3 className="text-lg wrap-anywhere">{running.title}</h3>
+            <h3 className="text-lg wrap-anywhere">
+              <EntryTitle entry={running} />
+            </h3>
           </div>
-          <p className="text-muted">Started {startedLabel(startedAt, now, timeZone)}</p>
+          <p className="flex flex-wrap items-center gap-x-2.5 text-muted">
+            Started {startedLabel(startedAt, now, timeZone)}
+            <ProjectLabel projectId={running.projectId} taskKey={running.taskKey} />
+          </p>
         </div>
         <p className="text-[38px] leading-none font-semibold tracking-tight tabular-nums">
           {formatElapsed(startedAt, now)}

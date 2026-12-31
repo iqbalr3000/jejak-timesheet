@@ -1,7 +1,7 @@
 import type pg from "pg";
 
 export async function truncateAll(pool: pg.Pool): Promise<void> {
-  await pool.query("truncate entries, users restart identity cascade");
+  await pool.query("truncate entries, projects, clients, users restart identity cascade");
 }
 
 export function requireTestDatabaseUrl(): string {

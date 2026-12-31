@@ -25,7 +25,9 @@ import { insightRoutes } from "./routes/insights";
 import { inviteRoutes } from "./routes/invites";
 import { meRoutes } from "./routes/me";
 import { peopleRoutes } from "./routes/people";
+import { clientRoutes, projectRoutes } from "./routes/projects";
 import { setupRoutes } from "./routes/setup";
+import { projectTaskRoutes, searchRoutes, taskRoutes } from "./routes/tasks";
 import { teamRoutes } from "./routes/team";
 import { timerRoutes } from "./routes/timer";
 import type { AppEnv, Clock, RouteDeps } from "./types";
@@ -142,6 +144,11 @@ export function createApp(deps: AppDeps) {
   app.route("/api/tokens", apiTokenRoutes(routeDeps));
 
   app.route("/api/me", meRoutes(routeDeps));
+  app.route("/api/projects", projectRoutes(routeDeps));
+  app.route("/api/projects", projectTaskRoutes(routeDeps));
+  app.route("/api/clients", clientRoutes(routeDeps));
+  app.route("/api/tasks", taskRoutes(routeDeps));
+  app.route("/api/search", searchRoutes(routeDeps));
   app.route("/api/entries", entryRoutes(routeDeps));
   app.route("/api/timer", timerRoutes(routeDeps));
   app.route("/api/days-off", dayOffRoutes(routeDeps));

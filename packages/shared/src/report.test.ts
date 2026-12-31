@@ -9,6 +9,7 @@ function entry(overrides: Partial<ReportSourceEntry> & { id: string }): ReportSo
     title: "Task",
     ticket: null,
     note: "",
+    project: null,
     startedAt: new Date("2026-12-16T02:00:00Z"),
     endedAt: new Date("2026-12-16T03:00:00Z"),
     ...overrides,
@@ -114,6 +115,19 @@ describe("reportToCsv", () => {
     expect(csvOf({ ...meeting, title: "Standup", ticket: "BSK-3" })[1]).toBe(
       "2026-12-16,09:00,09:45,BSK-3,Standup,,0:45,45",
     );
+  });
+
+  it("adds a Project column only when the entries belong to several projects", () => {
+    const shop = { ...meeting, project: "Shop" };
+    const none = { ...review, project: null };
+
+    expect(csvOf(shop)[0]).toBe("Date,Start,End,Ticket,Task,Notes,Duration,Minutes");
+    expect(reportToCsv(buildReport([shop, none], JAKARTA)).split("\r\n")).toEqual([
+      "Date,Start,End,Ticket,Task,Notes,Duration,Minutes,Project",
+      "2026-12-16,09:00,09:45,,Task,,0:45,45,Shop",
+      "2026-12-16,10:00,12:00,BSK-2,Task,,2:00,120,",
+      "",
+    ]);
   });
 
   it("writes no row for a day off", () => {

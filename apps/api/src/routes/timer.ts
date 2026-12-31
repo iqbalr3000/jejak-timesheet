@@ -1,8 +1,10 @@
-import { timerStartSchema, timerStopSchema } from "@jejak/shared/entries";
+import { timerResumeSchema, timerStartSchema, timerStopSchema } from "@jejak/shared/entries";
+import { undoStartSchema } from "@jejak/shared/tasks";
 import { Hono } from "hono";
 
 import { zValidate } from "../lib/validate";
-import { getRunningEntry, startTimer, stopTimer } from "../services/entries";
+import { getRunningEntry, resumeTimer, startTimer, stopTimer } from "../services/entries";
+import { undoTimerStart } from "../services/tasks";
 import type { AppEnv, RouteDeps } from "../types";
 
 export function timerRoutes({ db, now }: RouteDeps) {
@@ -13,5 +15,11 @@ export function timerRoutes({ db, now }: RouteDeps) {
     )
     .post("/stop", zValidate("json", timerStopSchema), async (c) =>
       c.json(await stopTimer(db, c.get("userId"), c.req.valid("json").endedAt, now())),
+    )
+    .post("/resume", zValidate("json", timerResumeSchema), async (c) =>
+      c.json(await resumeTimer(db, c.get("userId"), c.req.valid("json").entryId, now())),
+    )
+    .post("/undo-start", zValidate("json", undoStartSchema), async (c) =>
+      c.json(await undoTimerStart(db, c.get("userId"), c.req.valid("json"), now())),
     );
 }

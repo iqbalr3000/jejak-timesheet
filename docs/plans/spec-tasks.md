@@ -1,21 +1,19 @@
 ---
-status: draft
+status: building
 updated: 2026-12-31
-related: [overview.md, roadmap.md, spec-auth.md, spec-projects.md, spec-tracking.md, spec-task-manager.md]
+related: [overview.md, roadmap.md, spec-auth.md, spec-look.md, spec-projects.md, spec-tracking.md, spec-task-manager.md]
 ---
 
-# Spec — tasks and board
-
-> Being rewritten. `spec-task-manager.md` has the newer decisions (subtasks, comments, a new
-> layout) and wins where they differ. Don't build from this file yet.
+# Spec — tasks, board and My work
 
 ## Goal
 
-Jejak becomes the source of a team's tasks. Each project has a board with its own statuses.
-Anyone on the team creates and assigns tasks and starts the timer from a card. The timesheet
-keeps working with or without a task.
+Tasks become the center of Jejak. Each project has a board and a list. Anyone on the team
+creates and assigns tasks, splits them into subtasks, sees their own work on one page, and
+starts the timer from a task. The timesheet keeps working with or without a task.
 
-Built last, after `spec-auth.md` and `spec-projects.md`.
+Built after `spec-projects.md`. Comments, the task's history and Inbox come later; their notes are
+in `spec-task-manager.md`.
 
 ## Findings
 
@@ -35,48 +33,60 @@ Worklenz and Huly (2026-12-31):
 |---|---|---|
 | Source of tasks | Tasks live in Jejak, not in another tracker. | User's choice. |
 | Time without a task | An entry may have a task but doesn't need one. | Meetings and small jobs have no task, and the timer has to stay fast. |
-| Statuses | Each project has its own list that the owner can add to, rename and reorder. New projects start with To do, In progress, Done. Any task can move to any status. | Custom like Jira, without transition rules, which make Jira heavy. |
-| Status group | Each status belongs to not started, in progress or done, chosen when it is created. | Jejak knows when a task is finished, whatever the status is called. |
-| Assignee | At most one active person, may be empty. A new task is assigned to its creator. | One clear owner per task. |
-| Board | One board per project, a column per status. Jejak remembers the last project opened. | Statuses differ per project. |
-| Moving cards | By dragging or from a menu on the card. Starting a timer on a not-started task moves it to the first in-progress status. | The board keeps up with real work; the menu serves phones and keyboards. |
-| Finishing | Moving a task into the done group stops its timer. | No forgotten timers on finished work. |
+| Statuses | Four fixed ones: To do, In progress, In review, Done. Any task can move to any status. | Enough for now. Custom statuses only if they turn out to be needed. |
+| Subtasks | One level. A subtask is a task with its own number, status, assignee, date and timer. | They are engineering tasks: "Login" contains "Login form", "Form validation" and so on. |
+| Fields | Title, description, status, assignee, priority, due date, labels, client ticket. No estimate. | As in the prototype. Tasks have no time budget. |
+| Issue and pull request links | Pasted in the description and shortened there. No separate section. | Enough for now. |
+| Assignee | At most one person, may be empty. A new task is assigned to its creator, a new subtask to its parent's assignee. | One clear owner per task. |
+| Inactive people | Can't be given a task. Tasks they already have keep them and stay editable. | Deactivating someone must not lock their tasks. |
+| Board | One per project, parents only, with subtask progress such as 2/5. Subtasks are in the List tab, on the parent, and in My work. | The board stays readable. |
+| Moving cards | By dragging or from the status menu on the card. | The menu serves phones and keyboards. |
+| Starting a timer | A To do task moves to In progress, and so does its To do parent. | The board keeps up with real work. |
+| Finishing | Moving a task to Done stops your own timer on it. | No forgotten timers on finished work. |
 | Copy, not reference | Starting from a task copies its title and client ticket into the entry. Later changes to the task don't touch old entries. | Reports already sent stay the same. |
-| Client ticket | Optional field on a task. It fills the entry's ticket; without it the ticket stays empty. `JJK-12` is shown only inside Jejak. | Clients know their own numbers, not Jejak's. |
-| Deleting a task | Asks first. The hours stay and lose only the link. | A delete must never remove billable time. |
-| Deleting a status | If it has tasks, Jejak asks which status they move to. | No task disappears from the board. |
+| Client ticket | Optional. It fills the entry's ticket; without it the ticket stays empty. A subtask without one uses its parent's. `SHOP-12` is shown only inside Jejak. | Clients know their own numbers, not Jejak's. |
+| Deleting a task | Asks first, and takes the subtasks with it. The hours stay and lose only the link. | A delete must never remove billable time. |
 | Old entries | Not turned into tasks. An entry can be linked to a task in its edit dialog. | 34 old titles would fill the board with finished work. |
-| Hours on a card | Everyone sees a task's total. Only the owner sees who logged what; members see their own entries. | Follows the hours rule in `spec-auth.md`. |
+| Hours on a task | Everyone sees a task's total. Only the owner sees who logged what; members see their own part. | Follows the hours rule in `spec-auth.md`. |
 | Done column | Shows tasks finished in the last 14 days, with a button for the rest. | The column would grow forever. |
+| First page | My work takes over `/`. Day moves to `/day`. | Agreed in `spec-look.md`. |
 
 ## Flow
 
 ```mermaid
 flowchart LR
-  B[Board] -->|start on a card| T[Timer start]
+  W[My work, board or list] -->|start| T[Timer]
   T --> E[(entry: title, client ticket, project, task)]
-  T --> M[card moves to in progress]
-  B -->|move to done| S[timer stops]
+  T --> M[task and parent move to In progress]
+  W -->|Done| S[own timer stops]
   E --> R[Timesheet and report]
 ```
 
-1. Create: "+ Task" → title → saved in the first not-started status, assigned to the creator.
+1. Create: "New task", or "+" in a column → task and its subtasks saved in one transaction, all or
+   none. **(new)**
+2. Start on a task → in one transaction: the running timer stops, the new entry starts, a To do
+   task and its To do parent move to In progress. If the timer can't start, nothing moves.
    **(new)**
-2. Start on a card → in one transaction: the running timer stops, the new entry starts, a
-   not-started card moves to in progress. If the timer can't start, the card doesn't move.
+3. Change a status → saved at once, with Undo. On failure the card returns with a message.
    **(new)**
-3. Move a card → saved at once. On failure it returns to its old column with a message. **(new)**
 4. Link an old entry → Edit → pick a task → the entry gets that task and its project; title and
-   ticket stay as they were → the card's total grows. **(new)**
+   ticket stay as they were → the task's total grows. **(new)**
 5. "Continue" keeps the task link. **(changed)**
+
+### Status rules between a task and its subtasks
+
+| When | Result |
+|---|---|
+| A parent with open subtasks moves to Done | Jejak asks: "Mark all as done" or "Keep it open" |
+| The last open subtask is done | Jejak offers to close the parent, and never closes it by itself |
+| A subtask moves to In progress or In review, and the parent is To do | The parent moves to In progress |
+| A subtask is reopened or added, and the parent is Done | The parent moves to In progress |
 
 ## Data model
 
 Migration `0004`, additive only.
 
-`task_statuses`: `id`, `project_id` fk, `name` (1–40, unique per project ignoring case), `group`
-(`todo`, `active`, `done`), `position`. The migration adds the three defaults to every existing
-project.
+`projects.next_task_number`: `integer` not null, default 1.
 
 `tasks`:
 
@@ -85,87 +95,155 @@ project.
 | `id` | `uuid` pk | generated |
 | `project_id` | `uuid` not null | fk `projects.id` |
 | `number` | `integer` not null | unique per project, from `projects.next_task_number`; never reused |
+| `parent_id` | `uuid` null | composite fk `(parent_id, project_id)` → `tasks (id, project_id)`, on delete cascade, indexed |
 | `title` | `text` not null | 1–200 characters, the same limit as entries |
 | `description` | `text` not null | default `''`, max 5000, plain text |
-| `status_id` | `uuid` not null | composite fk with `project_id`, so a status can't come from another project |
-| `assignee_id` | `uuid` null | fk `users.id` |
+| `status` | `text` not null | `todo`, `in_progress`, `in_review`, `done` |
+| `priority` | `smallint` not null | 0 none (default), 1 low, 2 medium, 3 high, 4 urgent |
+| `labels` | `text[]` not null | default `{}` |
+| `assignee_id` | `uuid` null | fk `users.id`, indexed for tasks that aren't done |
 | `due_date` | `date` null | |
 | `client_ticket` | `text` null | same rule as `entries.ticket` |
-| `finished_at` | `timestamptz` null | set on entering the done group, cleared on leaving |
-| `created_by`, `created_at`, `updated_at` | | |
+| `finished_at` | `timestamptz` null | set on entering Done, cleared on leaving |
+| `created_by` | `uuid` not null | fk `users.id` |
+| `created_at`, `updated_at` | `timestamptz` not null | default `now()` |
 
 `entries.task_id`: `uuid` null, indexed. The composite fk `(task_id, project_id)` →
 `tasks (id, project_id)` uses `on delete set null (task_id)`, so a deleted task leaves the entry
 and its project in place. A check requires a project whenever there is a task. Like
 `entries_no_overlap`, this part is written by hand in the migration.
 
+One level of subtasks is checked in the service while the parent row is locked; a check
+constraint can't look at another row. Lock order: user, project, parent, subtasks, entries.
+
 Volume: up to a few thousand tasks per project. A board loads open tasks and 14 days of finished
-ones.
+ones; filters run in the browser.
 
 ## API
 
-Any signed-in user, unless marked owner.
+Any signed-in user, unless marked otherwise. A task is addressed by its id or its number, such as
+`SHOP-12`.
 
-- `GET /api/projects/:id/board?done=recent|all` → `{ statuses, tasks, hiddenDoneCount }`. Each
-  task has `key` (`JJK-12`), its fields and `trackedMinutes` for all people, running time
-  included.
-- `POST /api/projects/:id/tasks { title, description?, statusId?, assigneeId?, dueDate?, clientTicket? }`
-  → `201`. Archived project → `400`.
-- `GET /api/tasks/:id` → the task and the entries the caller may see.
-- `PATCH /api/tasks/:id`, any of those fields → `200`. `projectId` isn't accepted. An inactive
-  assignee → `400`.
-- `DELETE /api/tasks/:id` → `204`.
-- `POST /api/projects/:id/statuses { name, group }`, `PATCH /api/statuses/:id { name?, position? }`,
-  `DELETE /api/statuses/:id?moveTo=<id>` → owner. A status with tasks and no `moveTo` →
-  `409 conflict` with the task count.
+- `GET /api/projects/:id/tasks?done=recent|all` → `{ tasks, hiddenDoneCount }`, parents with their
+  subtasks inside. `all` returns at most the 500 newest finished ones. Each task has `key`, its
+  fields and `trackedMinutes` for all people, running time included; a parent also has the total
+  with subtasks.
+  Descriptions are left out of every list and come only with `GET /api/tasks/:id`.
+- `GET /api/tasks?assignee=me` → the caller's open tasks and subtasks, each with its project and
+  parent title.
+- `GET /api/tasks?q=` → up to 8 open tasks by number or title, the caller's first. The timer's
+  fields use it.
+- `GET /api/tasks/labels` → the labels in use, for the label menu and filter.
+- `GET /api/search?q=` → up to 8 projects and 8 tasks, by name, number or title. Without `q`,
+  projects and tasks to pick from, open tasks first.
+- My work, both searches and the timer leave out archived projects and their tasks.
+- `POST /api/projects/:id/tasks { title, description?, status?, assigneeId?, priority?, dueDate?, labels?, clientTicket?, subtasks? }`
+  → `201`. `subtasks` holds up to 50 `{ title, assigneeId?, dueDate? }`. Archived project → `400`.
+- `POST /api/tasks/:id/subtasks { subtasks }` → `201`, all or none. On a subtask → `400`.
+- `GET /api/tasks/:id` → the task, its subtasks, the total, and minutes per person: everyone for
+  the owner, only their own for a member.
+- `PATCH /api/tasks/:id`, any of the fields except `subtasks` → `{ task, changed, stopped }`.
+  `changed` lists every task whose status changed, with its earlier status. `stopped` is the timer
+  it stopped.
+  - Done with open subtasks → `409 conflict` listing them, unless `closeSubtasks: true`.
+  - A new assignment to an inactive person → `400`. `projectId` isn't accepted.
+- `POST /api/tasks/undo-status { changed, resumeEntryId? }` → puts the listed statuses back in one
+  transaction, without the rules above, and lets the stopped timer run on. A task that was Done gets
+  its earlier finish time back. A task that has changed since → `409`, nothing is put back.
+- `DELETE /api/tasks/:id` → `204`, for its creator or the owner. Others → `403`.
 - `POST /api/timer/start` accepts either `title` as today or `{ taskId, note? }`. With `taskId`,
-  title, ticket and project come from the task; sending them as well → `400`.
+  title, ticket and project come from the task; sending them as well → `400`. The answer also lists
+  `changed`. Already running on that task → `409`.
+- `POST /api/timer/resume { entryId }` → the caller's last entry runs on as if it was never
+  stopped. Another timer running, or a later entry → `409`.
+- `POST /api/timer/undo-start { startedEntryId, stoppedEntryId?, changed }` → in one transaction,
+  removes the timer just started, lets the stopped one run on and puts the statuses back. The answer
+  is the removed entry, so its note isn't lost. Can't be undone any more → `409`, nothing changes.
 - `POST /api/entries` and `PATCH /api/entries/:id` accept `taskId`. A project that doesn't match
-  the task → `400`.
+  the task → `400`. On `POST`, a title, ticket or project that is left out comes from the task.
+- `Entry` gains `taskId` and `taskKey`, so lists can show and link the task's number.
 - Requests without `taskId` behave as before.
 
 ## UI
 
-- **Tasks** in the top bar opens the last project's board. The heading has the project picker
-  and "+ Task". The owner also gets "Edit statuses".
-- **Card:** `JJK-12`, title, assignee, due date (overdue marked with text and color), total hours,
-  start or stop button, and a menu with Move to, Edit and Delete.
-- **Drag** uses the browser's own drag and drop, so no new dependency. On phones the columns
-  scroll sideways and cards move through the menu.
-- **Task detail:** all fields, the total, and the entries the viewer may see.
-- **Entry dialog:** a Task picker, searchable by number or title. Picking a task sets the
-  project; picking another project clears the task.
-- **Empty states:** no project yet (the owner gets a link to create one, a member is told to ask
-  the owner), and no tasks yet.
-- Styles and accessibility follow `spec-foundation.md` and the existing components.
+As in the chosen prototype.
+
+- **Sidebar:** Search (⌘K or Ctrl+K), My work, Timesheet, Projects, Team, Settings. A project
+  opens its board.
+- **My work** (`/`): your open tasks and subtasks, grouped Overdue, Today, Next 7 days, Later, No
+  date. No project yet: the owner gets "New project", a member is told to ask the owner, and both
+  get a link to the timesheet.
+- **Project** (`/projects/SHOP`): tabs Board and List. Filters for assignee (with Unassigned),
+  label and priority, and Clear. A parent stays visible when it or one of its subtasks matches.
+  Order: priority, then due date, then newest.
+- **Board:** a column per status. "+" adds with a title and Enter, assigned to you, and stays open
+  for the next one; "More details" opens the full dialog. Drag uses the browser's own drag and
+  drop, so no new dependency. On phones the columns scroll sideways.
+- **Card and row:** number, title, priority, labels, subtask progress, due date (overdue marked
+  with text and color), time, assignee, start or stop. Status, assignee and date change in place.
+- **List:** grouped by status, with subtasks that fold out.
+- **Task:** in a panel beside the current page from 1000 px wide, wherever it is opened from.
+  On narrower windows, and from another task's page, it opens as its own page (`/tasks/SHOP-12`).
+  Escape closes the panel. It holds all fields, subtasks, "Time spent, with subtasks", the split
+  per person for the owner, Copy link and Delete. Title, description and client ticket are edited
+  in place and saved on leaving the field; text that couldn't be saved stays in the field. "Saved"
+  shows briefly beside the number. Links in the description are listed under it.
+- **Search:** shows projects and tasks before anything is typed, open tasks first.
+- **New task** (dialog): project, title, description, then buttons for status, assignee, due date,
+  priority and labels. Subtasks are rows with their own assignee and date; Enter adds the next, and
+  a pasted list becomes rows without its bullets, numbers and checkboxes. ⌘ or Ctrl+Enter saves.
+  An unfinished draft is kept in this browser until it is created or "Start over" is chosen.
+- **Due date menu:** Today, Tomorrow, Next Monday, Next Friday, a date, Remove.
+- **Start timer, Switch task, timer bar:** typing searches open tasks, yours first. Picking one
+  starts at once. "Start “…” without a task" keeps the current way, with project and ticket.
+- **Add time, Edit:** a task, or a title with project and ticket.
+- **Undo** after changing a status, assignee or date, after starting or stopping the timer, after
+  adding, editing or deleting an entry, and after a quick add or a pasted list of subtasks. Not
+  after taking a task from an inactive person, who can't get it back. Stopping the timer also
+  offers "Edit time", and that dialog has Delete. Deleting a task can't be undone. A note typed on
+  a timer whose start is undone waits in the form for the next timer.
+- **Dialogs:** a click outside closes search, notes, confirmations and New task, which keeps its
+  draft. Forms that would lose what was typed, and dialogs that show a link or token once, stay.
+- **Delete dialog:** "The 3h 20m tracked on it stays in the timesheet and in reports."
+- Styles and accessibility follow `spec-look.md` and the existing components.
 
 ## Code locations
 
-- `apps/api/src/services/entries.ts`: `startTimer` (220) already runs in a transaction with a
-  lock on the user, so the card move goes inside it; `createEntry` (119), `patchEntry` (165).
+- `packages/db/src/schema.ts`, `packages/db/src/testing.ts`.
+- `apps/api/src/services/entries.ts`: `startTimer` already runs in a transaction with a lock on
+  the user, so the task move goes inside it; `createEntry`, `patchEntry`. New
+  `services/tasks.ts`, `services/search.ts` and their routes.
 - `packages/shared/src/entries.ts`: `timerStartSchema`, `createEntrySchema`, `patchEntrySchema`.
-- `packages/db/src/schema.ts`, `packages/db/src/testing.ts:4`.
-- Web: new `routes/tasks.tsx`; `routes/__root.tsx:17` (navigation),
-  `components/entry-dialog.tsx:65`, `components/entry-list.tsx:17` (Continue),
-  `lib/queries.ts:109` (also refresh the board after a timer change).
+  New `packages/shared/src/tasks.ts` with the schemas and the status rules as pure functions.
+- Web: `routes/_app/index.tsx` becomes My work and the Day page moves to `routes/_app/day.tsx`,
+  with its links in `sidebar.tsx`, `sheet-page.tsx`, `timer-bar.tsx` and `calendar.tsx`. New routes
+  for project and task. `components/toast.tsx` needs a second action beside Undo, `entry-dialog.tsx`
+  and `title-fields.tsx` the task search, `lib/queries.ts` a refresh of tasks after a timer change.
+- `lib/note-links.ts` already shortens links; the description reuses it.
 - `docs/API.md` and the `log-time` skill: start or log time on a task by its number.
 
 ## Tests
 
 | Test | Proves | Level |
 |---|---|---|
-| Start from a task | title, client ticket and project copied; old timer stopped; card moved only from not started | integration |
-| Start fails | the card stays where it was | integration |
-| Move to done, and back | timer stopped, `finished_at` set and cleared | integration |
-| Rename or delete a task | entries keep title, ticket, project and times; delete clears only the link | integration |
-| Delete a status | `409` with tasks, moved with `moveTo`, status of another project rejected | integration |
-| Two tasks created at once | different numbers | integration |
-| Task detail as member and owner | the member gets their own entries and the full total, the owner gets all | integration |
+| Status rules | every row of the table above, plus undo | unit and integration |
+| Start from a task or subtask | title, ticket (own or the parent's) and project copied; old timer stopped; only To do moves | integration |
+| Start fails | no task moves | integration |
+| Move to Done, and back | own timer stopped, someone else's keeps running, `finished_at` set and cleared | integration |
+| Undo a status | all statuses back and the timer running on; `409` when something changed since | integration |
+| Resume a timer | refused with another timer running, a later entry, or someone else's entry | integration |
+| Create with subtasks | all or none; numbers follow each other; two requests at once get different numbers | integration |
+| Subtask of a subtask, subtask in another project | rejected | integration |
+| Rename or delete a task | entries keep title, ticket, project and times; delete clears only the link, also for subtasks | integration |
+| Delete by someone else | `403` for a member who didn't create it | integration |
+| Inactive assignee | new assignment `400`; other edits of their tasks work; a new subtask under them is unassigned | integration |
+| Task detail as member and owner | the member gets the total and their own part, the owner gets everyone | integration |
 | Done column | 14-day limit and the hidden count | integration |
-| Status changes by a member, inactive assignee | `403`, `400` | integration |
+| My work groups | overdue, today and day 7 fall in the right group in the person's timezone | unit |
+| Pasted list | bullets, numbers and checkboxes removed, empty lines skipped | unit |
 | Timer and entries without a task | existing tests pass unchanged | integration |
 
-Run with `pnpm test`. The user tests the board, drag and phone layout manually.
+Run with `pnpm test`. The user tests the screens, drag and phone layout manually.
 
 ## Production rollout
 
@@ -173,26 +251,33 @@ Same steps as `spec-auth.md`: entry count and minutes per day are equal before a
 
 ## Acceptance
 
-1. A task goes from created to timed to done on the board, and its hours appear in the
-   timesheet and the project's report with the client ticket.
-2. Deleting a task leaves the report for that period unchanged.
-3. Tracking time without a task takes the same steps as before.
-4. `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` pass.
+1. A task goes from created to timed to done, and its hours appear in the timesheet and the
+   project's report with the client ticket.
+2. A task with subtasks is created in one go, and each person finds their part in My work.
+3. Deleting a task leaves the report for that period unchanged.
+4. Tracking time without a task takes no more steps than before from the timer bar or the Day page.
+5. `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` pass.
 
 ## Out of scope
 
-- Subtasks, labels, estimates and comments: kept out so the first version stays small.
-- Status transition rules: what makes Jira heavy.
-- Moving a task to another project: statuses and logged hours differ per project.
-- One board for all projects, and notifications.
+- Comments, @mentions, the task's history and Inbox: a later step. History starts when it is
+  built, so earlier changes won't appear in it.
+- The Time tab and limits per client: the step after this one.
+- Custom statuses and a Links section: only if they turn out to be needed.
+- Estimates, attachments, recurring tasks, tasks that wait for each other, milestones.
+- Moving a task to another project: its number and logged hours belong to the project.
 
 ## Open questions
 
 Proposals the build follows unless the user decides otherwise:
 
 1. Anyone can start a timer on any task, without changing its assignee.
-2. Moving a task to done stops only the mover's own timer. Someone else's keeps running.
+2. Moving a task to Done stops only the mover's own timer. Someone else's keeps running.
 3. A task can be deleted by its creator or the owner.
-4. Cards in a column are sorted by due date, then newest first. Dragging changes the column, not
-   the order.
-5. Each status group keeps at least one status.
+4. Dragging changes the column, not the order in it.
+5. Labels are shared by all projects. Anyone adds one by typing it, and it disappears when no task
+   uses it. Frontend, Backend, Design and Bug are suggested at the start. At most 10 per task, 30
+   characters each.
+6. An entry on a subtask is titled "Login: Form validation", so a client understands the report. If
+   that is longer than 200 characters, the parent's part is cut.
+7. Adding time by hand doesn't change a task's status. Only starting the timer does.

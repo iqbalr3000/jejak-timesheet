@@ -37,6 +37,7 @@ site, gets `404`.
   An empty string clears it.
 - `title` is 1–200 characters; `note` at most 5000.
 - Unknown fields in a body are rejected with `400`.
+- A task is addressed by its `id` or its number, such as `SHOP-12`, in paths and as `taskId`.
 
 ## Errors
 
@@ -54,7 +55,7 @@ site, gets `404`.
 | 404 | `not_found` | Unknown id, another user's id, or a foreign `Host` or `Origin` |
 | 409 | `overlap` | The entry overlaps another; `details.conflict` names it |
 | 409 | `no_running_timer` | `POST /timer/stop` with nothing running |
-| 409 | `conflict` | The email already has an account, deactivating yourself, or a reset link for an inactive account |
+| 409 | `conflict` | The email already has an account, deactivating yourself, a reset link for an inactive account, a short code or client name that is taken, a short code that already has tasks, a task with open subtasks, a timer already running on that task, or an undo or resume that no longer fits |
 | 409 | `setup_required` | No account exists yet |
 | 409 | `setup_completed` | Setup was already done |
 | 410 | `invite_invalid` | The invite or reset link is unknown, used, revoked or expired |
@@ -65,10 +66,11 @@ site, gets `404`.
 ## Entry shape
 
 ```json
-{ "id": "d5e1d604-6fe2-48a6-b798-6ba3459cb4c8", "title": "Fix retry", "ticket": "BSK-412", "note": "Idempotency key", "startedAt": "2026-12-16T02:15:00.000Z", "endedAt": "2026-12-16T03:40:00.000Z" }
+{ "id": "d5e1d604-6fe2-48a6-b798-6ba3459cb4c8", "title": "Fix retry", "ticket": "BSK-412", "note": "Idempotency key", "projectId": "0c4f7a52-3f0e-4a57-9d0a-6b1f6a0e7c21", "taskId": "9a4e0f35-51cf-4a0e-8a55-1f0f5b9f2f10", "taskKey": "SHOP-12", "startedAt": "2026-12-16T02:15:00.000Z", "endedAt": "2026-12-16T03:40:00.000Z" }
 ```
 
-`endedAt` is `null` while the timer runs.
+`endedAt` is `null` while the timer runs. `projectId` is `null` without a project, and `taskId` and
+`taskKey` are `null` without a task.
 
 ## Endpoints
 
@@ -189,6 +191,117 @@ curl -X PATCH -H 'content-type: application/json' \
 `workDays` are ISO weekdays (1 = Monday … 7 = Sunday). `dailyTargetMinutes` is 30–1440.
 `theme` is `system`, `light` or `dark`.
 
+`client` is used on reports only while no project exists.
+
+### Projects and clients
+
+```sh
+curl http://localhost:3100/api/projects
+# 200 [{"id":"…","key":"SHOP","name":"Shop rebuild","client":{"id":"…","name":"Acme Studio"},"archivedAt":null}]
+
+curl -X POST -H 'content-type: application/json' \
+  -d '{"key":"SHOP","name":"Shop rebuild","client":"Acme Studio"}' http://localhost:3100/api/projects
+# 201 the project · 409 conflict
+
+curl -X PATCH -H 'content-type: application/json' \
+  -d '{"archived":true}' http://localhost:3100/api/projects/<id>
+# 200 the project · 404 · 409 conflict
+
+curl -X PATCH -H 'content-type: application/json' \
+  -d '{"name":"Acme"}' http://localhost:3100/api/clients/<id>
+# 200 {"id":"…","name":"Acme"} · 404 · 409 conflict
+
+curl http://localhost:3100/api/projects/unassigned-entries
+# 200 {"count":65}; your own entries without a project
+```
+
+Everyone reads projects, archived ones included; only the owner writes. `key` is 2–5 letters or
+digits starting with a letter, saved in capitals. `client` is a name: an existing client is
+reused ignoring case, a new name creates one, and an empty string means no client. `PATCH` takes
+any of `key`, `name`, `client`, `archived`.
+
+`"includeExistingEntries": true` on the first project also puts your existing entries in it. With
+any project already there it is a `400`.
+
+`key` can't change once the project has had a task.
+
+### Tasks
+
+```sh
+curl 'http://localhost:3100/api/projects/<id>/tasks?done=recent'
+# 200 {"tasks":[Task with "subtasks", …],"hiddenDoneCount":3}
+
+curl 'http://localhost:3100/api/tasks?assignee=me'
+# 200 [Task, …]; your open tasks and subtasks
+
+curl 'http://localhost:3100/api/tasks?q=login'
+# 200 [Task, …]; up to 8 open tasks by title or number, yours first
+
+curl http://localhost:3100/api/tasks/SHOP-12
+# 200 Task with "subtasks", "description", "parentClientTicket" and "minutesByPerson" · 404
+
+curl -X POST -H 'content-type: application/json' \
+  -d '{"title":"Login","clientTicket":"ACME-41","subtasks":[{"title":"Login form"},{"title":"Form validation"}]}' \
+  http://localhost:3100/api/projects/<id>/tasks
+# 201 the task, like GET /tasks/SHOP-12
+
+curl -X POST -H 'content-type: application/json' \
+  -d '{"subtasks":[{"title":"Remember me"}]}' http://localhost:3100/api/tasks/SHOP-12/subtasks
+# 201 {"subtasks":[Task, …],"changed":[…]}
+
+curl -X PATCH -H 'content-type: application/json' \
+  -d '{"status":"done"}' http://localhost:3100/api/tasks/SHOP-12
+# 200 {"task":…,"changed":[{"id":"…","from":"in_progress","to":"done"}],"stopped": Entry | null}
+# 409 conflict with details.openSubtasks
+
+curl -X POST -H 'content-type: application/json' \
+  -d '{"changed":[{"id":"…","from":"in_progress","to":"done"}],"resumeEntryId":"…"}' \
+  http://localhost:3100/api/tasks/undo-status
+# 204 · 409 conflict
+
+curl -X DELETE http://localhost:3100/api/tasks/SHOP-12
+# 204 · 403 · 404
+
+curl http://localhost:3100/api/tasks/labels
+# 200 ["Backend","Bug"]; labels in use
+```
+
+```json
+{ "id": "…", "key": "SHOP-13", "projectId": "…", "parent": { "id": "…", "key": "SHOP-12", "title": "Login" }, "title": "Login form", "status": "todo", "priority": 0, "labels": [], "assigneeId": "…", "dueDate": null, "clientTicket": null, "createdBy": "…", "createdAt": "…", "finishedAt": null, "subtaskCount": 0, "doneSubtaskCount": 0, "trackedMinutes": 90, "totalMinutes": 90 }
+```
+
+Everyone reads, creates and edits tasks. Only the creator or the owner deletes one; its subtasks go
+with it, and the hours stay without the link.
+
+- `status` is `todo`, `in_progress`, `in_review` or `done`. `priority` is 0 (none) to 4 (urgent).
+- `POST` and `PATCH` take `title`, `description` (at most 5000 characters), `status`, `assigneeId`,
+  `priority`, `dueDate`, `labels` (at most 10, 30 characters each) and `clientTicket`. A task can't
+  move to another project.
+- `assigneeId` left out means you for a task and the task's assignee for a subtask. `null` means
+  nobody. An inactive person can't be given a task.
+- Subtasks go one level deep, up to 50 per request with `title`, `assigneeId` and `dueDate`. All
+  are saved or none.
+- A task with open subtasks moves to `done` only with `"closeSubtasks": true`. Moving to `done`
+  stops your own timer on it; `stopped` is that entry.
+- `changed` lists every task whose status changed, parents included. A task that was `done` also
+  carries its `finishedAt`. Send the list back to `undo-status` to restore the statuses and finish
+  times; `resumeEntryId` lets the stopped timer run on.
+- `trackedMinutes` counts everyone's time on the task, and `totalMinutes` adds its subtasks.
+  `minutesByPerson` covers everyone for the owner and only yourself for a member.
+- `done=recent` returns tasks finished in the last 14 days, `done=all` up to 500.
+  `hiddenDoneCount` is how many were left out.
+
+### Search
+
+```sh
+curl 'http://localhost:3100/api/search?q=login'
+# 200 {"projects":[Project, …],"tasks":[Task, …]}, up to 8 each
+```
+
+Finds projects by name or short code, and tasks by title or number, finished ones included.
+Archived projects and their tasks are left out, as they are in `GET /tasks`. Without `q` it returns
+projects and tasks to pick from, open tasks first.
+
 ### Entries
 
 ```sh
@@ -209,8 +322,18 @@ curl -X DELETE http://localhost:3100/api/entries/<id>
 ```
 
 `POST /entries` needs both `startedAt` and `endedAt`; running entries come only from the
-timer. `PATCH` takes any of `title`, `ticket`, `note`, `startedAt`, `endedAt`; setting
-`endedAt` on the running entry stops it. Neither time of a running entry can be in the future.
+timer. `PATCH` takes any of `title`, `ticket`, `note`, `projectId`, `taskId`, `startedAt`, `endedAt`;
+setting `endedAt` on the running entry stops it. Neither time of a running entry can be in the future.
+
+With `taskId`, `POST /entries` takes whatever is left out of `title`, `ticket` and `projectId` from
+the task. On `PATCH`, `taskId` also sets the task's project and leaves title and ticket alone; `null`
+removes the link. A project other than the task's is a `400`. Neither changes the task's status.
+
+`projectId` is optional here and on `POST /timer/start`; `null` means no project. An unknown or
+archived project is a `400`, but an entry already in an archived project can still be edited.
+
+`GET /entries` and the CSV report take one filter: `project=<id>`, `project=none` or
+`client=<id>` for all of a client's projects.
 
 ### Timer
 
@@ -220,7 +343,11 @@ curl http://localhost:3100/api/timer
 
 curl -X POST -H 'content-type: application/json' \
   -d '{"title":"Review PR","ticket":"BSK-415"}' http://localhost:3100/api/timer/start
-# 201 {"stopped": Entry | null, "started": Entry}
+# 201 {"stopped": Entry | null, "started": Entry, "changed": []}
+
+curl -X POST -H 'content-type: application/json' \
+  -d '{"taskId":"SHOP-12"}' http://localhost:3100/api/timer/start
+# 201 the same, with the tasks it moved in changed · 409 conflict when it already runs on that task
 
 curl -X POST -H 'content-type: application/json' -d '{}' http://localhost:3100/api/timer/stop
 # 200 Entry · 409 no_running_timer
@@ -228,7 +355,25 @@ curl -X POST -H 'content-type: application/json' -d '{}' http://localhost:3100/a
 curl -X POST -H 'content-type: application/json' \
   -d '{"endedAt":"2026-12-16T17:00:00+07:00"}' http://localhost:3100/api/timer/stop
 # 200 Entry; endedAt must be after the start and not in the future
+
+curl -X POST -H 'content-type: application/json' \
+  -d '{"entryId":"…"}' http://localhost:3100/api/timer/resume
+# 200 Entry, running again from its original start · 404 · 409 conflict
+
+curl -X POST -H 'content-type: application/json' \
+  -d '{"startedEntryId":"…","stoppedEntryId":"…","changed":[]}' \
+  http://localhost:3100/api/timer/undo-start
+# 200 the removed Entry, note included · 409 conflict
 ```
+
+With `taskId`, only `note` can be added: title, ticket and project come from the task. A subtask is
+titled "Login: Form validation" and uses its parent's ticket when it has none. A `todo` task, and its
+`todo` parent, move to `in_progress`.
+
+Only your last entry can be resumed, and only while no timer runs.
+
+`undo-start` takes back a start: it removes the running entry, lets the one it stopped run on and
+restores the statuses in `changed`, all or nothing. After a `409` the new timer still runs.
 
 ### Title suggestions
 
@@ -277,6 +422,8 @@ curl -OJ 'http://localhost:3100/api/reports/entries.csv?from=2026-12-01&to=2026-
 Date,Start,End,Ticket,Task,Notes,Duration,Minutes
 2026-12-16,09:15,10:40,BSK-412,Fix retry,"Idempotency key, tests",1:25,85
 ```
+
+A `Project` column is added at the end when the entries belong to several projects.
 
 Finished entries only (no rows for days off), in the user's timezone. Text starting with `=`, `+`, `-` or `@` gets a
 leading `'` so spreadsheets don't run it as a formula.

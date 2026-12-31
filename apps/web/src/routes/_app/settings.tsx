@@ -8,6 +8,7 @@ import { FieldError } from "@/components/field-error";
 import { CheckIcon } from "@/components/icons";
 import { SheetPage } from "@/components/sheet-page";
 import { fieldErrors } from "@/lib/api";
+import { useProjects } from "@/lib/project-queries";
 import { useSettings, useUpdateSettings } from "@/lib/queries";
 import { applyTheme } from "@/lib/theme";
 
@@ -58,6 +59,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
   const [workDays, setWorkDays] = useState(settings.workDays);
   const [timezone, setTimezone] = useState(settings.timezone);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const hasNoProjects = useProjects().data?.length === 0;
   const save = useUpdateSettings();
   const saveTheme = useUpdateSettings();
   const timeZones = commonTimeZones.includes(settings.timezone)
@@ -118,21 +120,23 @@ function SettingsForm({ settings }: { settings: Settings }) {
         <p className="mt-1 text-sm text-muted">Shown on the report header.</p>
         <FieldError id="settings-name-error" message={errors.name} />
       </div>
-      <div>
-        <label htmlFor="settings-client" className="label">
-          Client
-        </label>
-        <input
-          id="settings-client"
-          className="field"
-          maxLength={MAX_TEXT_LENGTH}
-          value={client}
-          onChange={(event) => setClient(event.target.value)}
-          aria-invalid={Boolean(errors.client)}
-          aria-describedby={errors.client ? "settings-client-error" : undefined}
-        />
-        <FieldError id="settings-client-error" message={errors.client} />
-      </div>
+      {hasNoProjects && (
+        <div>
+          <label htmlFor="settings-client" className="label">
+            Client
+          </label>
+          <input
+            id="settings-client"
+            className="field"
+            maxLength={MAX_TEXT_LENGTH}
+            value={client}
+            onChange={(event) => setClient(event.target.value)}
+            aria-invalid={Boolean(errors.client)}
+            aria-describedby={errors.client ? "settings-client-error" : undefined}
+          />
+          <FieldError id="settings-client-error" message={errors.client} />
+        </div>
+      )}
       <div>
         <label htmlFor="settings-target" className="label">
           Daily target (hours)

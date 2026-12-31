@@ -75,6 +75,10 @@
   dialog::backdrop {
     background: rgb(0 0 0 / 0.35);
   }
+
+  option {
+    @apply bg-bg text-ink;
+  }
 }
 
 @utility btn {
@@ -107,6 +111,10 @@
 
 @utility seg-option {
   @apply min-h-9 cursor-pointer rounded-lg border border-line bg-bg px-3 font-medium hover:bg-hover aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg pointer-coarse:min-h-11;
+}
+
+@utility plain-field {
+  @apply rounded-lg border border-transparent bg-transparent placeholder:text-muted hover:border-line aria-invalid:border-danger pointer-coarse:min-h-11 pointer-coarse:text-[max(1em,16px)];
 }
 
 @utility field {

@@ -1,0 +1,68 @@
+import type { Project } from "@jejak/shared/projects";
+import { describe, expect, it } from "vitest";
+
+import { groupByClient, knownFilter, openProjectId, reportSubject } from "./projects";
+
+const acme = { id: "acme", name: "Acme" };
+const globex = { id: "globex", name: "Globex" };
+
+const project = (id: string, overrides: Partial<Project> = {}): Project => ({
+  id,
+  key: id.toUpperCase(),
+  name: `Project ${id}`,
+  client: null,
+  archivedAt: null,
+  ...overrides,
+});
+
+const own = project("own");
+const erp = project("erp", { client: globex });
+const shop = project("shop", { client: acme });
+const old = project("old", { client: acme, archivedAt: "2026-12-01T00:00:00.000Z" });
+const all = [own, erp, shop, old];
+
+describe("openProjectId", () => {
+  it.each([
+    ["an open project", "shop", "shop"],
+    ["an archived project", "old", null],
+    ["an unknown project", "gone", null],
+    ["no project", null, null],
+  ])("for %s", (_name, id, expected) => {
+    expect(openProjectId(all, id)).toBe(expected);
+  });
+});
+
+describe("groupByClient", () => {
+  it("sorts clients by name and puts projects without one last", () => {
+    expect(groupByClient(all)).toEqual([
+      { client: acme, projects: [shop, old] },
+      { client: globex, projects: [erp] },
+      { client: null, projects: [own] },
+    ]);
+  });
+});
+
+describe("knownFilter", () => {
+  it.each([
+    ["a project", { project: "shop" }, { project: "shop" }],
+    ["no project", { project: "none" }, { project: "none" }],
+    ["a client", { client: "acme" }, { client: "acme" }],
+    ["an unknown project", { project: "gone" }, {}],
+    ["an unknown client", { client: "gone" }, {}],
+    ["nothing", {}, {}],
+  ])("keeps only what exists: %s", (_name, filter, expected) => {
+    expect(knownFilter(all, filter)).toEqual(expected);
+  });
+});
+
+describe("reportSubject", () => {
+  it.each([
+    ["a project with a client", { project: "shop" }, ["Project shop", "for Acme"]],
+    ["a project without a client", { project: "own" }, ["Project own"]],
+    ["a client", { client: "acme" }, ["for Acme"]],
+    ["hours without a project", { project: "none" }, []],
+    ["everything", {}, []],
+  ])("names %s", (_name, filter, expected) => {
+    expect(reportSubject(all, filter)).toEqual(expected);
+  });
+});

@@ -73,6 +73,14 @@ export function dayLabel(date: string): string {
   }).format(dateToUtc(date));
 }
 
+export function dayMonth(date: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+  }).format(dateToUtc(date));
+}
+
 export function monthTitle(month: string): string {
   return new Intl.DateTimeFormat("en-GB", {
     timeZone: "UTC",

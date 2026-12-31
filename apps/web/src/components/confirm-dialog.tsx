@@ -17,7 +17,7 @@ type Props = {
 
 export function ConfirmDialog(props: Props) {
   return (
-    <Modal titleId="confirm-title" isOpen={props.isOpen} onClose={props.onClose}>
+    <Modal titleId="confirm-title" isOpen={props.isOpen} onClose={props.onClose} closesOnBackdrop>
       <div className="grid gap-4 p-6">
         <h2 id="confirm-title" className="text-xl wrap-anywhere">
           {props.title}

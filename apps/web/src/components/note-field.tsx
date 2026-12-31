@@ -1,3 +1,5 @@
+import { NoteLinks } from "./entry-note";
+
 type Props = {
   id: string;
   label: string;
@@ -19,6 +21,7 @@ export function NoteField({ id, label, note, onNote, error }: Props) {
         value={note}
         onChange={(event) => onNote(event.target.value)}
       />
+      <NoteLinks note={note} />
       {error && (
         <p role="alert" className="mt-1 text-sm text-danger">
           The note wasn't saved: {error}

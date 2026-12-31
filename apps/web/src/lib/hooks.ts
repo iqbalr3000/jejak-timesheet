@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export function useNow(intervalMs = 1000): Date {
   const [now, setNow] = useState(() => new Date());
@@ -9,6 +9,19 @@ export function useNow(intervalMs = 1000): Date {
   }, [intervalMs]);
 
   return now;
+}
+
+export function useFlash(durationMs: number): [isOn: boolean, flash: () => void] {
+  const [isOn, setIsOn] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const flash = useCallback(() => {
+    clearTimeout(timer.current);
+    setIsOn(true);
+    timer.current = setTimeout(() => setIsOn(false), durationMs);
+  }, [durationMs]);
+
+  return [isOn, flash];
 }
 
 export function useDebounced<T>(value: T, delayMs: number): T {

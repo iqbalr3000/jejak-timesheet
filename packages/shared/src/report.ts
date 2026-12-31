@@ -6,6 +6,7 @@ export type ReportSourceEntry = {
   title: string;
   ticket: string | null;
   note: string;
+  project: string | null;
   startedAt: Date;
   endedAt: Date | null;
 };
@@ -18,6 +19,7 @@ export type ReportRow = {
   ticket: string | null;
   title: string;
   note: string;
+  project: string | null;
   minutes: number;
 };
 
@@ -27,7 +29,12 @@ export type ReportDay = {
   rows: ReportRow[];
   dayOff: DayOff | null;
 };
-export type Report = { days: ReportDay[]; workedDays: number; totalMinutes: number };
+export type Report = {
+  days: ReportDay[];
+  workedDays: number;
+  totalMinutes: number;
+  coversSeveralProjects: boolean;
+};
 
 const CSV_HEADER = ["Date", "Start", "End", "Ticket", "Task", "Notes", "Duration", "Minutes"];
 const FORMULA_PREFIX = /^[=+\-@]/;
@@ -42,6 +49,7 @@ function toRow(entry: ReportSourceEntry & { endedAt: Date }, timeZone: string): 
     ticket: entry.ticket,
     title: entry.title,
     note: entry.note,
+    project: entry.project,
     minutes: minutesBetween(entry.startedAt, entry.endedAt),
   };
 }
@@ -73,6 +81,7 @@ export function buildReport(
     days: sortedDays,
     workedDays: sortedDays.filter((day) => day.rows.length > 0).length,
     totalMinutes: rows.reduce((sum, row) => sum + row.minutes, 0),
+    coversSeveralProjects: new Set(rows.map((row) => row.project)).size > 1,
   };
 }
 
@@ -82,7 +91,9 @@ function csvText(value: string): string {
 }
 
 export function reportToCsv(report: Report): string {
-  const lines = [CSV_HEADER.join(",")];
+  const { coversSeveralProjects } = report;
+  const header = coversSeveralProjects ? [...CSV_HEADER, "Project"] : CSV_HEADER;
+  const lines = [header.join(",")];
 
   for (const day of report.days) {
     for (const row of day.rows) {
@@ -96,6 +107,7 @@ export function reportToCsv(report: Report): string {
           csvText(row.note),
           formatClockDuration(row.minutes),
           String(row.minutes),
+          ...(coversSeveralProjects ? [csvText(row.project ?? "")] : []),
         ].join(","),
       );
     }

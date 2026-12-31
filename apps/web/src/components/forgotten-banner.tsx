@@ -1,13 +1,21 @@
 import type { Entry } from "@jejak/shared/entries";
-import { formatDuration, localDate, localTime, minutesBetween } from "@jejak/shared/time";
+import type { Settings } from "@jejak/shared/settings";
+import {
+  formatDuration,
+  isForgottenTimer,
+  localDate,
+  localTime,
+  minutesBetween,
+} from "@jejak/shared/time";
 import { useState } from "react";
 
 import { zonedToInstant } from "@/lib/dates";
 import { startedLabel } from "@/lib/format";
-import { useStopTimer } from "@/lib/queries";
+import { useNow } from "@/lib/hooks";
+import { useRunningTimer, useStopTimer } from "@/lib/queries";
 
+import { useAnnounceStop } from "./announce-stop";
 import { WarnIcon } from "./icons";
-import { useToast } from "./toast";
 
 type Props = {
   running: Entry;
@@ -22,20 +30,39 @@ function defaultEnd(startedAt: Date, now: Date, dailyTargetMinutes: number): Dat
   return afterTarget < now ? afterTarget : now;
 }
 
-export function ForgottenBanner({
-  running,
-  now,
-  timeZone,
-  dailyTargetMinutes,
-  onKeepRunning,
-}: Props) {
+export function ForgottenTimer({ settings }: { settings: Settings }) {
+  const running = useRunningTimer().data ?? null;
+  const now = useNow(running ? 1000 : 30_000);
+  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
+
+  if (
+    running === null ||
+    dismissedFor === running.id ||
+    !isForgottenTimer(new Date(running.startedAt), now, settings.timezone)
+  ) {
+    return null;
+  }
+
+  return (
+    <ForgottenBanner
+      key={running.id}
+      running={running}
+      now={now}
+      timeZone={settings.timezone}
+      dailyTargetMinutes={settings.dailyTargetMinutes}
+      onKeepRunning={() => setDismissedFor(running.id)}
+    />
+  );
+}
+
+function ForgottenBanner({ running, now, timeZone, dailyTargetMinutes, onKeepRunning }: Props) {
   const startedAt = new Date(running.startedAt);
   const [end] = useState(() => defaultEnd(startedAt, now, dailyTargetMinutes));
   const [endDate, setEndDate] = useState(() => localDate(end, timeZone));
   const [endTime, setEndTime] = useState(() => localTime(end, timeZone));
   const [error, setError] = useState("");
   const stop = useStopTimer();
-  const toast = useToast();
+  const announceStop = useAnnounceStop();
 
   const stopAtChosenTime = () => {
     const endedAt = zonedToInstant(endDate, endTime, timeZone);
@@ -53,9 +80,10 @@ export function ForgottenBanner({
     setError("");
     stop.mutate(endedAt.toISOString(), {
       onSuccess: (entry) =>
-        toast({
-          message: `Stopped “${entry.title}” at ${localTime(endedAt, timeZone)} · ${formatDuration(minutesBetween(startedAt, endedAt))}`,
-        }),
+        announceStop(
+          entry,
+          `Stopped “${entry.title}” at ${localTime(endedAt, timeZone)} · ${formatDuration(minutesBetween(startedAt, endedAt))}`,
+        ),
       onError: (stopError) => setError(stopError.message),
     });
   };

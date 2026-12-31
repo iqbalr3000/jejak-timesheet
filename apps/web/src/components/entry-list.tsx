@@ -3,10 +3,15 @@ import { formatDuration } from "@jejak/shared/time";
 
 import { trackedMinutes } from "@/lib/day-total";
 import { timeRange } from "@/lib/format";
-import { useCreateEntry, useDeleteEntry, useStartTimer } from "@/lib/queries";
+import { useProjects } from "@/lib/project-queries";
+import { openProjectId } from "@/lib/projects";
 
 import { EntryNote } from "./entry-note";
+import { EntryTitle } from "./entry-title";
 import { EditIcon, PlayIcon, TrashIcon } from "./icons";
+import { ProjectLabel } from "./project-label";
+import { useRemoveEntry } from "./remove-entry";
+import { useTimerActions } from "./timer-actions";
 import { useToast } from "./toast";
 
 type Props = {
@@ -17,44 +22,23 @@ type Props = {
 };
 
 export function EntryList({ entries, now, timeZone, onEdit }: Props) {
-  const start = useStartTimer();
-  const remove = useDeleteEntry();
-  const restore = useCreateEntry();
+  const projects = useProjects().data ?? [];
+  const { startTimer, isStarting } = useTimerActions();
+  const { removeEntry, isRemoving } = useRemoveEntry();
   const toast = useToast();
 
-  const continueEntry = (entry: Entry) =>
-    start.mutate(
-      { title: entry.title, ticket: entry.ticket ?? "", note: "" },
-      {
-        onSuccess: ({ stopped, started }) =>
-          toast({
-            message: stopped
-              ? `Stopped “${stopped.title}” and started “${started.title}”`
-              : `Started “${started.title}”`,
-          }),
-        onError: (error) => toast({ message: error.message }),
-      },
-    );
+  const continueEntry = (entry: Entry) => {
+    const projectId = openProjectId(projects, entry.projectId);
+    const work =
+      entry.taskId && projectId
+        ? { taskId: entry.taskId, note: "" }
+        : { title: entry.title, ticket: entry.ticket ?? "", note: "", projectId };
+
+    startTimer(work).catch((error: Error) => toast({ message: error.message }));
+  };
 
   const deleteEntry = (entry: Entry) =>
-    remove.mutate(entry, {
-      onSuccess: () =>
-        toast({
-          message: `Deleted “${entry.title}”`,
-          undo: () =>
-            restore.mutate(
-              {
-                title: entry.title,
-                ticket: entry.ticket ?? "",
-                note: entry.note,
-                startedAt: entry.startedAt,
-                endedAt: entry.endedAt ?? entry.startedAt,
-              },
-              { onError: (error) => toast({ message: `Couldn't restore: ${error.message}` }) },
-            ),
-        }),
-      onError: (error) => toast({ message: error.message }),
-    });
+    void removeEntry(entry).catch((error: Error) => toast({ message: error.message }));
 
   return (
     <ul className="border-t border-line">
@@ -69,9 +53,14 @@ export function EntryList({ entries, now, timeZone, onEdit }: Props) {
             <span className="col-span-2 text-muted tabular-nums sm:col-span-1 sm:pt-1.5">
               {timeRange(entry.startedAt, entry.endedAt, timeZone)}
             </span>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1.5">
-              {entry.ticket && <span className="chip">{entry.ticket}</span>}
-              <span className="font-medium wrap-anywhere">{entry.title}</span>
+            <div className="min-w-0 pt-1.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {entry.ticket && <span className="chip">{entry.ticket}</span>}
+                <span className="font-medium wrap-anywhere">
+                  <EntryTitle entry={entry} />
+                </span>
+              </div>
+              <ProjectLabel projectId={entry.projectId} taskKey={entry.taskKey} />
             </div>
             <div className="flex min-h-9 items-center">
               <span className="mr-2 font-semibold tabular-nums">
@@ -84,7 +73,7 @@ export function EntryList({ entries, now, timeZone, onEdit }: Props) {
                     className="btn btn-ghost btn-icon"
                     aria-label={`Continue ${entry.title}`}
                     onClick={() => continueEntry(entry)}
-                    disabled={start.isPending}
+                    disabled={isStarting}
                   >
                     <PlayIcon />
                   </button>
@@ -101,7 +90,7 @@ export function EntryList({ entries, now, timeZone, onEdit }: Props) {
                     className="btn btn-ghost btn-icon"
                     aria-label={`Delete ${entry.title}`}
                     onClick={() => deleteEntry(entry)}
-                    disabled={remove.isPending}
+                    disabled={isRemoving}
                   >
                     <TrashIcon />
                   </button>

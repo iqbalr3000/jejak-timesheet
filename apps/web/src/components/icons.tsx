@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-function Icon({ size = 18, children }: { size?: number; children: ReactNode }) {
+function Icon({ size = 16, children }: { size?: number; children: ReactNode }) {
   return (
     <svg
       width={size}
@@ -9,6 +9,8 @@ function Icon({ size = 18, children }: { size?: number; children: ReactNode }) {
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
       className="flex-none"
     >
@@ -41,15 +43,73 @@ export const TrashIcon = () => (
   </Icon>
 );
 
+export const UrgentIcon = () => (
+  <Icon>
+    <rect x="3" y="3" width="18" height="18" rx="4" />
+    <path d="M12 7v6M12 16.5v.5" />
+  </Icon>
+);
+
 export const ChevronLeftIcon = () => (
-  <Icon size={20}>
+  <Icon>
     <path d="M15 5l-7 7 7 7" />
   </Icon>
 );
 
 export const ChevronRightIcon = () => (
-  <Icon size={20}>
+  <Icon>
     <path d="M9 5l7 7-7 7" />
+  </Icon>
+);
+
+export const ChevronDownIcon = () => (
+  <Icon>
+    <path d="M5 9l7 7 7-7" />
+  </Icon>
+);
+
+export const SearchIcon = () => (
+  <Icon>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-4-4" />
+  </Icon>
+);
+
+export const MyWorkIcon = () => (
+  <Icon>
+    <path d="M4 6h2M10 6h10M4 12h2M10 12h10M4 18h2M10 18h10" />
+  </Icon>
+);
+
+export const CloseIcon = () => (
+  <Icon>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);
+
+export const MoreIcon = () => (
+  <Icon>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="4" strokeLinecap="round" />
+  </Icon>
+);
+
+export const DateIcon = () => (
+  <Icon>
+    <rect x="4" y="5" width="16" height="16" rx="2" />
+    <path d="M4 10h16M9 3v4M15 3v4" />
+  </Icon>
+);
+
+export const PersonIcon = () => (
+  <Icon size={14}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21c0-4 3-7 8-7s8 3 8 7" />
+  </Icon>
+);
+
+export const FullPageIcon = () => (
+  <Icon>
+    <path d="M14 4h6v6M20 4l-8 8M10 4H4v16h16v-6" />
   </Icon>
 );
 

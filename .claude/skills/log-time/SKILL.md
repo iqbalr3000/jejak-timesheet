@@ -32,10 +32,20 @@ No file, or a `401` → stop and ask the user to do this, then try again:
    token works with `GET /api/me`.
 2. **Read first.** `GET /api/me` for the timezone, then `GET /api/entries?from=D&to=D` for
    each day involved, and `GET /api/timer`. Work out free gaps from what exists.
+   `GET /api/projects` too: match a project the user names by its name or short code, and send
+   its `id` as `projectId`. No project named → propose "No project", or ask when the day's
+   other entries have one. Never use an archived project.
+   A task the user names by its number, such as `SHOP-12` → `GET /api/tasks/SHOP-12`, then send
+   that number as `taskId` and leave out title, ticket and project, which come from the task. Named
+   by title → `GET /api/tasks?q=`; more than one match → ask which. A ticket such as `ACME-41` is
+   the client's number, not a task's.
 3. **Propose.** Show the change as a table before writing anything:
 
-   | Action | Date | Time | Ticket | Task | Note | Duration |
-   |---|---|---|---|---|---|---|
+   | Action | Date | Time | Project | Ticket | Task | Note | Duration |
+   |---|---|---|---|---|---|---|---|
+
+   Leave the Project column out while there are no projects. For time on a task, put its number
+   before the title. Starting the timer on a To do task also moves it to In progress: say so.
 
    Times are in the user's timezone. Mark gaps the user must fill (unknown start or end)
    instead of guessing them.

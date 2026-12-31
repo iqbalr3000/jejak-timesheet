@@ -142,6 +142,8 @@ export async function insertEntry(
     endedAt: string | null;
     title?: string;
     ticket?: string | null;
+    projectId?: string | null;
+    taskId?: string | null;
   },
 ) {
   const [row] = await db
@@ -150,6 +152,8 @@ export async function insertEntry(
       userId: values.userId,
       title: values.title ?? "Task",
       ticket: values.ticket ?? null,
+      projectId: values.projectId ?? null,
+      taskId: values.taskId ?? null,
       startedAt: new Date(values.startedAt),
       endedAt: values.endedAt ? new Date(values.endedAt) : null,
     })

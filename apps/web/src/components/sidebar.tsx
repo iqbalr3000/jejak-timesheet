@@ -2,14 +2,36 @@ import type { Settings } from "@jejak/shared/settings";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
+import { useProjects } from "@/lib/project-queries";
+
 import { Avatar } from "./avatar";
-import { LogoIcon, SettingsIcon, TeamIcon, TimesheetIcon } from "./icons";
+import { useCloseOnBackdrop } from "./backdrop";
+import {
+  LogoIcon,
+  MyWorkIcon,
+  PlusIcon,
+  SearchIcon,
+  SettingsIcon,
+  TeamIcon,
+  TimesheetIcon,
+} from "./icons";
+import { ProjectDot } from "./project-label";
 
-const timesheetPaths = ["/", "/calendar", "/report"];
+const timesheetPaths = ["/day", "/calendar", "/report"];
 
-type ContentProps = { settings: Settings | undefined; onNavigate?: () => void };
+type ContentProps = {
+  settings: Settings | undefined;
+  onNewProject: () => void;
+  onSearch: () => void;
+  onNavigate?: () => void;
+};
 
-export function SidebarContent({ settings, onNavigate }: ContentProps) {
+function projectKeyIn(pathname: string): string | undefined {
+  const [, section, ref] = pathname.split("/");
+  return section === "projects" || section === "tasks" ? ref?.split("-")[0] : undefined;
+}
+
+export function SidebarContent({ settings, onNewProject, onSearch, onNavigate }: ContentProps) {
   const { pathname } = useLocation();
   const name = settings?.name || settings?.email;
 
@@ -19,9 +41,23 @@ export function SidebarContent({ settings, onNavigate }: ContentProps) {
         <LogoIcon />
         jejak
       </p>
-      <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5">
+      <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-0.5">
+        <button type="button" className="side-link cursor-pointer" onClick={onSearch}>
+          <SearchIcon />
+          Search
+          <kbd className="ml-auto font-sans text-sm font-normal pointer-coarse:hidden">⌘K</kbd>
+        </button>
         <Link
           to="/"
+          activeOptions={{ exact: true, includeSearch: false }}
+          className="side-link"
+          onClick={onNavigate}
+        >
+          <MyWorkIcon />
+          My work
+        </Link>
+        <Link
+          to="/day"
           className="side-link"
           aria-current={timesheetPaths.includes(pathname) ? "page" : undefined}
           onClick={onNavigate}
@@ -29,6 +65,12 @@ export function SidebarContent({ settings, onNavigate }: ContentProps) {
           <TimesheetIcon />
           Timesheet
         </Link>
+        <ProjectLinks
+          viewedProjectKey={projectKeyIn(pathname)}
+          isOwner={settings?.role === "owner"}
+          onNewProject={onNewProject}
+          onNavigate={onNavigate}
+        />
         <span className="flex-1" />
         {settings?.role === "owner" && (
           <Link to="/team" className="side-link" onClick={onNavigate}>
@@ -51,9 +93,74 @@ export function SidebarContent({ settings, onNavigate }: ContentProps) {
   );
 }
 
-type DrawerProps = { settings: Settings | undefined; isOpen: boolean; onClose: () => void };
+type ProjectLinksProps = {
+  viewedProjectKey: string | undefined;
+  isOwner: boolean;
+  onNewProject: () => void;
+  onNavigate?: () => void;
+};
 
-export function SidebarDrawer({ settings, isOpen, onClose }: DrawerProps) {
+function ProjectLinks({ viewedProjectKey, isOwner, onNewProject, onNavigate }: ProjectLinksProps) {
+  const projects = useProjects().data ?? [];
+  const { pathname, search } = useLocation();
+  const view = pathname.startsWith("/projects/") && "view" in search ? search.view : undefined;
+  const open = projects.filter((project) => !project.archivedAt);
+
+  return (
+    <>
+      {projects.length > 0 && (
+        <>
+          <Link
+            to="/projects"
+            activeOptions={{ exact: true, includeSearch: false }}
+            title="All projects"
+            className="mt-3.5 flex min-h-7 flex-none items-center rounded-lg px-2 text-xs font-semibold text-muted hover:text-ink aria-[current=page]:text-ink pointer-coarse:min-h-11"
+            onClick={onNavigate}
+          >
+            Projects
+          </Link>
+          <ul aria-label="Projects" className="min-h-9 overflow-y-auto">
+            {open.map((project) => (
+              <li key={project.id}>
+                <Link
+                  to="/projects/$key"
+                  params={{ key: project.key }}
+                  search={{ view }}
+                  className="side-link"
+                  aria-current={project.key === viewedProjectKey ? "page" : undefined}
+                  onClick={onNavigate}
+                >
+                  <span className="grid w-4 flex-none place-items-center">
+                    <ProjectDot projects={projects} projectId={project.id} />
+                  </span>
+                  <span className="min-w-0 truncate" title={project.name}>
+                    {project.name}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {isOwner && (
+        <button type="button" className="side-link cursor-pointer" onClick={onNewProject}>
+          <PlusIcon />
+          New project
+        </button>
+      )}
+    </>
+  );
+}
+
+type DrawerProps = {
+  settings: Settings | undefined;
+  isOpen: boolean;
+  onNewProject: () => void;
+  onSearch: () => void;
+  onClose: () => void;
+};
+
+export function SidebarDrawer({ settings, isOpen, onNewProject, onSearch, onClose }: DrawerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -64,18 +171,7 @@ export function SidebarDrawer({ settings, isOpen, onClose }: DrawerProps) {
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    const element = dialog.current;
-    const closeOnBackdrop = (event: MouseEvent) => {
-      if (event.target === element) {
-        onClose();
-      }
-    };
-
-    // Not on pointerdown: the page would be exposed before the finger lifts and take the tap.
-    element?.addEventListener("click", closeOnBackdrop);
-    return () => element?.removeEventListener("click", closeOnBackdrop);
-  }, [onClose]);
+  useCloseOnBackdrop(dialog);
 
   return (
     <dialog
@@ -86,7 +182,12 @@ export function SidebarDrawer({ settings, isOpen, onClose }: DrawerProps) {
     >
       {isOpen && (
         <div className="flex h-full flex-col p-3">
-          <SidebarContent settings={settings} onNavigate={onClose} />
+          <SidebarContent
+            settings={settings}
+            onNewProject={onNewProject}
+            onSearch={onSearch}
+            onNavigate={onClose}
+          />
         </div>
       )}
     </dialog>
