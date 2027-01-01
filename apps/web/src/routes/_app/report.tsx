@@ -1,7 +1,7 @@
 import type { Person } from "@jejak/shared/auth";
 import { dayOffLabel } from "@jejak/shared/days-off";
 import { type Entry, type EntryFilter, EVERYONE, NO_PROJECT } from "@jejak/shared/entries";
-import { type Project, withProjectNames } from "@jejak/shared/projects";
+import { type Project, projectName, withProjectNames } from "@jejak/shared/projects";
 import { buildReport, type Report } from "@jejak/shared/report";
 import type { Settings } from "@jejak/shared/settings";
 import { formatDuration, isDateString } from "@jejak/shared/time";
@@ -12,6 +12,7 @@ import { z } from "zod";
 import { RangePicker } from "@/components/range-picker";
 import { TimesheetPage } from "@/components/sheet-page";
 import { usePeople } from "@/lib/account-queries";
+import { errorMessage } from "@/lib/api";
 import { type DateRange, dayLabel, presetRange, shortDate, todayIn } from "@/lib/dates";
 import { useProjects } from "@/lib/project-queries";
 import { groupByClient, knownFilter, reportSubject } from "@/lib/projects";
@@ -21,17 +22,20 @@ const PRESETS = ["week", "month", "last", "custom"] as const;
 type ReportPreset = (typeof PRESETS)[number];
 
 const dateParam = z.string().refine(isDateString).optional().catch(undefined);
+// A damaged value must stay an unknown one. Without it the report would cover everyone's hours.
+const filterParam = z.string().optional().catch("");
 
 const searchSchema = z.object({
   preset: z.enum(PRESETS).optional().catch(undefined),
   person: z.string().optional().catch(undefined),
   from: dateParam,
   to: dateParam,
-  project: z.string().optional().catch(undefined),
-  client: z.string().optional().catch(undefined),
+  project: filterParam,
+  client: filterParam,
 });
 
 const CLIENT_CHOICE = "client:";
+const GONE_CHOICE = "gone";
 
 export const Route = createFileRoute("/_app/report")({
   validateSearch: searchSchema,
@@ -45,11 +49,11 @@ function ReportPage() {
   const people = usePeople();
   const loadError = projects.error ?? people.error;
 
-  if (loadError) {
+  if (loadError && !(projects.data && people.data)) {
     return (
       <TimesheetPage>
         <p role="alert" className="text-danger">
-          Couldn't load the report: {loadError.message}
+          Couldn't load the report: {errorMessage(loadError)}
         </p>
       </TimesheetPage>
     );
@@ -96,12 +100,14 @@ function ReportView({ settings, projects, people }: ReportViewProps) {
     preset === "custom"
       ? { from: search.from ?? today, to: search.to ?? today }
       : presetRange(preset, today);
-  const filter = knownFilter(projects, search);
+  const asked = { project: search.project, client: search.client };
+  const known = knownFilter(projects, asked);
+  const filter = known ?? {};
   const reader = isTeam ? EVERYONE : other?.id;
-  const entries = useEntries(range, filter, reader);
+  const entries = useEntries(range, filter, reader, { enabled: known !== null });
   const daysOff = useDaysOff(range, other?.id);
   const report = buildReport(
-    withProjectNames(entries.data ?? [], projects).map((entry) =>
+    withProjectNames((known && entries.data) ?? [], projects).map((entry) =>
       toSource(entry, isTeam ? people : []),
     ),
     other?.timezone ?? settings.timezone,
@@ -109,7 +115,8 @@ function ReportView({ settings, projects, people }: ReportViewProps) {
     isTeam,
   );
   const isEmpty = report.workedDays === 0;
-  const isPrintable = !isEmpty && entries.isSuccess && daysOff.isSuccess;
+  const isLoaded = entries.data !== undefined && daysOff.data !== undefined;
+  const isPrintable = known !== null && !isEmpty && isLoaded;
   const loadError = entries.error ?? daysOff.error;
   const csvHref = `/api/reports/entries.csv?${entriesSearch(range, filter, reader)}`;
   const subject =
@@ -118,7 +125,7 @@ function ReportView({ settings, projects, people }: ReportViewProps) {
       : [settings.client && `for ${settings.client}`];
   const subjectName = isTeam ? "Whole team" : other ? personName(other) : settings.name;
   const byline = [subjectName, ...subject].filter(Boolean).join(" · ");
-  const kept = { ...filter, person: reader };
+  const kept = { ...asked, person: reader };
 
   const pickPreset = (value: ReportPreset) =>
     navigate({
@@ -149,7 +156,7 @@ function ReportView({ settings, projects, people }: ReportViewProps) {
         />
         <div className="mt-4 flex flex-wrap gap-4">
           {projects.length > 0 && (
-            <HoursFilter projects={projects} filter={filter} onPick={pickFilter} />
+            <HoursFilter projects={projects} filter={known} onPick={pickFilter} />
           )}
           {isOwner && people.length > 1 && (
             <PersonChoice
@@ -189,15 +196,24 @@ function ReportView({ settings, projects, people }: ReportViewProps) {
         </div>
       </div>
 
-      {(entries.isPending || daysOff.isPending) && (
+      {!known && (
+        <div role="alert" className="px-6 py-14 text-center text-muted">
+          <p className="font-semibold text-ink">This client or project no longer exists</p>
+          <p className="mb-4">Its hours may be under a new name. Pick a client or project again.</p>
+          <button type="button" className="btn" onClick={() => pickFilter({})}>
+            Show all hours
+          </button>
+        </div>
+      )}
+      {known && (entries.isPending || daysOff.isPending) && (
         <p className="mt-5 text-muted">Loading entries…</p>
       )}
       {loadError && (
         <p role="alert" className="mt-5 text-danger">
-          Couldn't load the report: {loadError.message}
+          Couldn't load the report: {errorMessage(loadError)}
         </p>
       )}
-      {entries.isSuccess && isEmpty && (
+      {known && entries.data && isEmpty && (
         <div className="px-6 py-14 text-center text-muted">
           <p className="font-semibold text-ink">No time tracked in this range</p>
           <p>
@@ -220,10 +236,14 @@ function HoursFilter({
   onPick,
 }: {
   projects: Project[];
-  filter: EntryFilter;
+  filter: EntryFilter | null;
   onPick: (filter: EntryFilter) => void;
 }) {
-  const value = filter.client ? CLIENT_CHOICE + filter.client : (filter.project ?? "");
+  const value = !filter
+    ? GONE_CHOICE
+    : filter.client
+      ? CLIENT_CHOICE + filter.client
+      : (filter.project ?? "");
 
   const pick = (choice: string) => {
     if (choice.startsWith(CLIENT_CHOICE)) {
@@ -245,6 +265,11 @@ function HoursFilter({
         value={value}
         onChange={(event) => pick(event.target.value)}
       >
+        {!filter && (
+          <option value={GONE_CHOICE} disabled>
+            No longer exists
+          </option>
+        )}
         <option value="">All hours</option>
         <option value={NO_PROJECT}>No project</option>
         {groupByClient(projects).map((group) => (
@@ -256,7 +281,8 @@ function HoursFilter({
             )}
             {group.projects.map((project) => (
               <option key={project.id} value={project.id}>
-                {project.archivedAt ? `${project.name} (archived)` : project.name}
+                {projectName(project, projects)}
+                {project.archivedAt ? " (archived)" : ""}
               </option>
             ))}
           </optgroup>

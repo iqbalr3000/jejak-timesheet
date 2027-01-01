@@ -3,8 +3,8 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 
 import { hasErrorCode } from "./api";
-import { fetchSettings, SETTINGS_KEY } from "./queries";
-import { forgetUnsavedTexts } from "./unsaved-text";
+import { acceptSettings, fetchSettings, SETTINGS_KEY } from "./queries";
+import { keepTextsOnlyFor } from "./unsaved-text";
 
 export type Access = "signed_in" | "signed_out" | "setup_required" | "unknown";
 
@@ -14,7 +14,8 @@ export async function checkAccess(queryClient: QueryClient): Promise<Access> {
   }
 
   try {
-    queryClient.setQueryData(SETTINGS_KEY, await fetchSettings());
+    const settings = await fetchSettings();
+    queryClient.setQueryData(SETTINGS_KEY, acceptSettings(queryClient, settings));
     return "signed_in";
   } catch (error) {
     if (hasErrorCode(error, "unauthorized")) {
@@ -40,7 +41,7 @@ export function safeRedirectPath(value: string | undefined): string {
 
 export function switchAccount(queryClient: QueryClient, settings: Settings): void {
   queryClient.clear();
-  forgetUnsavedTexts();
+  keepTextsOnlyFor(settings.id);
   queryClient.setQueryData(SETTINGS_KEY, settings);
 }
 

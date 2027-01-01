@@ -521,7 +521,10 @@ export async function stopTimerOnTasks(
 ): Promise<EntryRow | null> {
   const [stopped] = await tx
     .update(entries)
-    .set({ endedAt: now, updatedAt: now })
+    .set({
+      endedAt: sql`greatest(${now.toISOString()}::timestamptz, ${entries.startedAt} + interval '1 millisecond')`,
+      updatedAt: now,
+    })
     .where(and(eq(entries.userId, userId), isNull(entries.endedAt), anyOf(entries.taskId, taskIds)))
     .returning();
 
@@ -575,7 +578,16 @@ export async function resumeStoppedEntry(
     .update(entries)
     .set({ endedAt: null, updatedAt: now })
     .where(eq(entries.id, stopped.id))
-    .returning();
+    .returning()
+    .catch((error: unknown) => {
+      const wasOvertaken =
+        isPgViolation(error, PG_EXCLUSION_VIOLATION, "entries_no_overlap") ||
+        isPgViolation(error, PG_UNIQUE_VIOLATION, "entries_one_running");
+
+      throw wasOvertaken
+        ? new AppError("conflict", 409, "Another entry was saved just now, so it can't run on")
+        : error;
+    });
 
   if (!resumed) {
     throw new AppError("not_found", 404, "Entry not found");

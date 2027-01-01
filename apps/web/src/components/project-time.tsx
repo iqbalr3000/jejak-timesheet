@@ -38,7 +38,7 @@ export function ProjectTime(props: Props) {
   const settings = useSettings().data;
   const people = usePeople();
 
-  if (people.isError) {
+  if (people.isError && !people.data) {
     return <AlertBox>{errorMessage(people.error)}</AlertBox>;
   }
 

@@ -1,3 +1,4 @@
+import { projectName } from "@jejak/shared/projects";
 import type { TaskDetail } from "@jejak/shared/tasks";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 
@@ -74,7 +75,7 @@ function LoadedTask({ task }: { task: TaskDetail }) {
           >
             <ChevronLeftIcon />
             <ProjectDot projects={projects} projectId={project.id} />
-            <span className="min-w-0 truncate">{project.name}</span>
+            <span className="min-w-0 truncate">{projectName(project, projects)}</span>
           </Link>
         )
       }

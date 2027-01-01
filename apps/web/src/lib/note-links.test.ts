@@ -42,21 +42,30 @@ describe("noteParts", () => {
     ]);
   });
 
-  it.each([".", ",", ")", "!", "?", ":"])("leaves a %s after the address out of it", (mark) => {
-    expect(noteParts(`See ${PULL}${mark}`)).toEqual([
-      { text: "See " },
-      { text: "shop-api #301", url: PULL },
-      { text: mark },
-    ]);
-  });
-
-  it.each(["https://en.wikipedia.org/wiki/Foo_(bar)", "https://example.com/what's-new"])(
-    "keeps the whole address %s",
-    (url) => {
-      expect(noteParts(url)[0]?.url).toBe(url);
-      expect(noteParts(`(see ${url})`)[1]?.url).toBe(url);
+  it.each([".", ",", ")", "]", "!", "?", ":", "`", "”", "’", "…"])(
+    "leaves a %s after the address out of it",
+    (mark) => {
+      expect(noteParts(`See ${PULL}${mark}`)).toEqual([
+        { text: "See " },
+        { text: "shop-api #301", url: PULL },
+        { text: mark },
+      ]);
     },
   );
+
+  it.each([
+    "https://en.wikipedia.org/wiki/Foo_(bar)",
+    "https://example.com/what's-new",
+    "https://example.com/list?ids=[1]",
+  ])("keeps the whole address %s", (url) => {
+    expect(noteParts(url)[0]?.url).toBe(url);
+    expect(noteParts(`(see ${url})`)[1]?.url).toBe(url);
+    expect(noteParts(`[see ${url}]`)[1]?.url).toBe(url);
+  });
+
+  it("reads a Markdown link that shows its own address as that address", () => {
+    expect(noteLinks(`See [${PULL}](${PULL}).`)).toEqual([{ url: PULL, label: "shop-api #301" }]);
+  });
 
   it("leaves Markdown marks around an address out of it", () => {
     expect(noteParts(`**${PULL}**`)[1]?.url).toBe(PULL);

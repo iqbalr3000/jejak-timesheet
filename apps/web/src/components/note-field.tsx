@@ -1,4 +1,5 @@
 import { NoteLinks } from "./entry-note";
+import { FieldError } from "./field-error";
 
 export const NOTE_PLACEHOLDER = "What you did, links to the task or PR";
 
@@ -11,6 +12,8 @@ type Props = {
 };
 
 export function NoteField({ id, label, note, onNote, error }: Props) {
+  const errorId = `${id}-error`;
+
   return (
     <div>
       <label htmlFor={id} className="label">
@@ -22,13 +25,11 @@ export function NoteField({ id, label, note, onNote, error }: Props) {
         placeholder={NOTE_PLACEHOLDER}
         value={note}
         onChange={(event) => onNote(event.target.value)}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
       />
+      <FieldError id={errorId} message={error && `The note wasn't saved: ${error}`} />
       <NoteLinks note={note} />
-      {error && (
-        <p role="alert" className="mt-1 text-sm text-danger">
-          The note wasn't saved: {error}
-        </p>
-      )}
     </div>
   );
 }

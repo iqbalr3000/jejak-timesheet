@@ -1,5 +1,5 @@
 import { titleInput } from "@jejak/shared/entries";
-import type { Project } from "@jejak/shared/projects";
+import { type Project, projectName } from "@jejak/shared/projects";
 import type { TaskStatus } from "@jejak/shared/task-status";
 import { createTaskSchema, MAX_NEW_SUBTASKS } from "@jejak/shared/tasks";
 import {
@@ -238,7 +238,7 @@ function NewTaskForm({ draft, projects, onChange, onStartOver, onCancel, onCreat
         >
           {projects.map((project) => (
             <option key={project.id} value={project.id}>
-              {project.name}
+              {projectName(project, projects)}
             </option>
           ))}
         </select>

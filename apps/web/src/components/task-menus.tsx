@@ -1,5 +1,5 @@
 import { TASK_STATUSES, type TaskStatus } from "@jejak/shared/task-status";
-import { MAX_LABEL_LENGTH, MAX_LABELS } from "@jejak/shared/tasks";
+import { MAX_LABEL_CHOICES, MAX_LABEL_LENGTH, MAX_LABELS } from "@jejak/shared/tasks";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 
 import { usePeople } from "@/lib/account-queries";
@@ -213,6 +213,11 @@ function LabelChoices({ value, onPick }: Pick<MenuProps<string[]>, "value" | "on
         </button>
       </div>
       {isFull && <p className="px-2 py-1 text-sm text-muted">A task has at most 10 labels.</p>}
+      {inUse.length === MAX_LABEL_CHOICES && (
+        <p className="px-2 py-1 text-sm text-muted">
+          Only the first {MAX_LABEL_CHOICES} labels are listed. Type another one above.
+        </p>
+      )}
       {choices
         .filter((label) => !isFull || value.includes(label))
         .map((label) => (

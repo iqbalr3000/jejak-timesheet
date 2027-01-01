@@ -35,8 +35,21 @@ export const Route = createFileRoute("/_app")({
       throw redirect({ to: "/login", search, replace: true });
     }
   },
-  component: AppShell,
+  component: AppOfAccount,
 });
+
+function AppOfAccount() {
+  const { data, refetch } = useSettings();
+
+  // Two windows side by side both stay visible, so only the focus tells that this one is used again.
+  useEffect(() => {
+    const checkAccount = () => void refetch({ cancelRefetch: false });
+    window.addEventListener("focus", checkAccount);
+    return () => window.removeEventListener("focus", checkAccount);
+  }, [refetch]);
+
+  return <AppShell key={data?.id} />;
+}
 
 function AppShell() {
   const settings = useSettings();
@@ -78,7 +91,7 @@ function AppShell() {
           />
         </div>
         <main className="flex min-h-0 flex-col overflow-hidden bg-bg desk:my-2 desk:mr-2 desk:ml-1 desk:rounded-xl desk:border desk:border-line print:m-0 print:block print:overflow-visible print:border-0">
-          {settings.isError ? (
+          {settings.isError && !settings.data ? (
             <SheetPage title="Jejak">
               <AlertBox>
                 Can't reach Jejak's server. Check that it runs (`docker compose up -d`), then

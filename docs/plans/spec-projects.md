@@ -1,6 +1,6 @@
 ---
-status: building
-updated: 2026-12-31
+status: built
+updated: 2027-01-01
 related: [overview.md, roadmap.md, spec-auth.md, spec-look.md, spec-tasks.md, spec-tracking.md, spec-report.md, spec-task-manager.md]
 ---
 
@@ -45,7 +45,8 @@ flowchart LR
    transaction. **(new)**
 2. User starts a timer or adds time → picks a project or none → saved with the entry.
    **(changed)**
-3. "Continue" copies the project along with the title and ticket. **(changed)**
+3. "Continue" copies the project along with the title and ticket. An archived project is left out;
+   the message says so, and the last used project stays as it was. **(changed)**
 4. User opens Report → picks a client or a project → the header names that client → downloads CSV
    or PDF with the same filter. **(changed)**
 
@@ -124,7 +125,11 @@ Volume: tens of projects, about 2,500 entries per person per year. No pagination
   when there is one. The timer bar shows only the task's number and title, as in the prototype.
 - **Report:** one filter with "All hours", "No project", and each client with its projects under
   it. The header says "for <client>", or "<project> · for <client>". With "All hours" or "No
-  project" it names no client. The filter is part of the address, so a reload keeps it.
+  project" it names no client. The filter is part of the address, so a reload keeps it. An address
+  with a client or project that no longer exists, or is empty or damaged, shows "This client or
+  project no longer exists" and no hours, never everyone's.
+- **Projects that share a name** get their short code wherever they are named, such as
+  `Website (WEB)`: pickers, sidebar, entries, and the report's filter, header and rows.
 - **No projects yet:** pickers and the filter stay hidden, so a new install looks as it does
   today. The owner sees only "New project" in the sidebar.
 
@@ -187,7 +192,8 @@ Proposals the build follows unless the user decides otherwise:
 1. The Report filter is built in this step, although client filters were planned for the third.
    Without it, the first report after adding a second client would mix both clients' hours.
 2. The CSV keeps its current columns for one project. When a report covers several, a `Project`
-   column is added at the end, and the PDF shows the project's name on each row.
+   column is added at the end, and the PDF shows the project's name on each row. Projects that share
+   a name also get their short code, such as `Website (WEB)`.
 3. The short code can be changed until the project has its first task. After that, task numbers
    and links would break.
 4. A client is renamed from the Edit project dialog, for all of its projects at once. A client

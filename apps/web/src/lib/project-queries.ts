@@ -24,6 +24,8 @@ export function useUnassignedEntries({ enabled }: { enabled: boolean }) {
     queryKey: ["entries", "unassigned"],
     queryFn: () => apiFetch("/projects/unassigned-entries", { schema: unassignedEntriesSchema }),
     enabled,
+    // The answer decides a question that is asked once, so an older count must not be reused.
+    gcTime: 0,
   });
 }
 

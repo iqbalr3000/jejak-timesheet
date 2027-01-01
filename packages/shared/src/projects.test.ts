@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import { createProjectSchema, suggestProjectKey } from "./projects";
+import { createProjectSchema, type Project, suggestProjectKey, withProjectNames } from "./projects";
+
+describe("withProjectNames", () => {
+  const project = (key: string, name: string): Project => ({
+    id: key,
+    key,
+    name,
+    client: null,
+    archivedAt: null,
+  });
+  const projects = [project("WEB", "Website"), project("SITE", "Website"), project("APP", "App")];
+
+  it.each([
+    ["the plain name when it is the only one", "APP", "App"],
+    ["the short code too when two projects share a name", "WEB", "Website (WEB)"],
+    ["nothing without a project", null, null],
+  ])("gives %s", (_what, projectId, expected) => {
+    expect(withProjectNames([{ projectId }], projects)).toEqual([{ projectId, project: expected }]);
+  });
+});
 
 describe("suggestProjectKey", () => {
   it.each([

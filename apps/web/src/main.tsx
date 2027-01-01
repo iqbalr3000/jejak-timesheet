@@ -30,8 +30,12 @@ async function leaveWhenSignedOut(error: Error): Promise<void> {
 const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: (error) => void leaveWhenSignedOut(error) }),
   mutationCache: new MutationCache({ onError: (error) => void leaveWhenSignedOut(error) }),
+  // The server can be on this computer, so a browser that says it is offline may still reach it.
   defaultOptions: {
+    mutations: { networkMode: "always" },
     queries: {
+      networkMode: "always",
+      refetchOnReconnect: true,
       retry: (failureCount, error) =>
         !(error instanceof ApiError && error.status < 500) && failureCount < 3,
     },

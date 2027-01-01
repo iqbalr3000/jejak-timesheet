@@ -1,3 +1,4 @@
+import { projectName } from "@jejak/shared/projects";
 import { Link } from "@tanstack/react-router";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
@@ -127,7 +128,7 @@ function SearchResults({ query, onPick }: { query: string; onPick: () => void })
             <span className="grid w-4 flex-none place-items-center">
               <ProjectDot projects={projects} projectId={project.id} />
             </span>
-            <span className="min-w-0 truncate font-medium">{project.name}</span>
+            <span className="min-w-0 truncate font-medium">{projectName(project, projects)}</span>
             <span className="flex-none text-muted">Project</span>
           </Link>
         </li>

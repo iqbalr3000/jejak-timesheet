@@ -1,5 +1,5 @@
 import type { Task } from "@jejak/shared/tasks";
-import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useState } from "react";
 
 import { useDebounced } from "@/lib/hooks";
 import { useTitles } from "@/lib/queries";
@@ -93,6 +93,14 @@ export function WorkField(props: Props) {
   const foundNothing = suggestsTasks && tasks !== undefined && typed !== "" && options.length === 0;
   const active = options.findIndex((option) => option.id === activeId);
   const activeOption = isListShown ? options[active] : undefined;
+
+  const shownId = activeOption?.id;
+
+  useEffect(() => {
+    if (shownId) {
+      document.getElementById(shownId)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [shownId]);
 
   const type = (next: string) => {
     const past = titles.find((suggestion) => suggestion.title === next);

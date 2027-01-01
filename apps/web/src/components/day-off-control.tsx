@@ -1,7 +1,7 @@
 import { type DayOff, MAX_REASON_LENGTH } from "@jejak/shared/days-off";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-import { fieldErrors } from "@/lib/api";
+import { errorMessage, fieldErrors } from "@/lib/api";
 import { longDate } from "@/lib/dates";
 import { useMarkDayOff, useRemoveDayOff } from "@/lib/queries";
 
@@ -9,10 +9,6 @@ import { FieldError } from "./field-error";
 import { useToast } from "./toast";
 
 type Props = { date: string; dayOff: DayOff | undefined; isWorkDay: boolean };
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Unknown error";
-}
 
 export function DayOffControl({ date, dayOff, isWorkDay }: Props) {
   const [isOpen, setIsOpen] = useState(false);
@@ -108,7 +104,7 @@ function DayOffForm({ date, onDone }: { date: string; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const mark = useMarkDayOff();
   const toast = useToast();
-  const error = mark.error && (fieldErrors(mark.error).reason ?? mark.error.message);
+  const error = mark.error && (fieldErrors(mark.error).reason ?? errorMessage(mark.error));
 
   const save = async () => {
     try {

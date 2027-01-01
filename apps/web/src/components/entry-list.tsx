@@ -1,6 +1,8 @@
 import type { Entry } from "@jejak/shared/entries";
+import { projectName } from "@jejak/shared/projects";
 import { formatDuration } from "@jejak/shared/time";
 
+import { errorMessage } from "@/lib/api";
 import { trackedMinutes } from "@/lib/day-total";
 import { timeRange } from "@/lib/format";
 import { useProjects } from "@/lib/project-queries";
@@ -26,6 +28,7 @@ export function EntryList({ entries, now, timeZone, onEdit }: Props) {
   const { startTimer, isStarting } = useTimerActions();
   const { removeEntry, isRemoving } = useRemoveEntry();
   const toast = useToast();
+  const explain = (error: unknown) => toast({ message: errorMessage(error) });
 
   const continueEntry = (entry: Entry) => {
     const projectId = openProjectId(projects, entry.projectId);
@@ -33,12 +36,13 @@ export function EntryList({ entries, now, timeZone, onEdit }: Props) {
       entry.taskId && projectId
         ? { taskId: entry.taskId, note: "" }
         : { title: entry.title, ticket: entry.ticket ?? "", note: "", projectId };
+    const archived = projectId ? undefined : projects.find(({ id }) => id === entry.projectId);
+    const leftOutProject = archived && projectName(archived, projects);
 
-    startTimer(work).catch((error: Error) => toast({ message: error.message }));
+    startTimer(work, { leftOutProject }).catch(explain);
   };
 
-  const deleteEntry = (entry: Entry) =>
-    void removeEntry(entry).catch((error: Error) => toast({ message: error.message }));
+  const deleteEntry = (entry: Entry) => void removeEntry(entry).catch(explain);
 
   return (
     <ul className="border-t border-line">
@@ -55,7 +59,11 @@ export function EntryList({ entries, now, timeZone, onEdit }: Props) {
             </span>
             <div className="min-w-0 pt-1.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                {entry.ticket && <span className="chip">{entry.ticket}</span>}
+                {entry.ticket && (
+                  <span className="chip max-w-full truncate" title={entry.ticket}>
+                    {entry.ticket}
+                  </span>
+                )}
                 <span className="font-medium wrap-anywhere">
                   <EntryTitle entry={entry} />
                 </span>

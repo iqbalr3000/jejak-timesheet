@@ -7,12 +7,7 @@ import { errorMessage } from "@/lib/api";
 import { useFlash } from "@/lib/hooks";
 import { useOpenTask } from "@/lib/open-task";
 import { useEntries, useSettings } from "@/lib/queries";
-import {
-  useCreateSubtasks,
-  useDeleteTask,
-  usePatchTask,
-  useUndoSubtasks,
-} from "@/lib/task-queries";
+import { useCreateSubtasks, useDeleteTask, usePatchTask, useUndoCreate } from "@/lib/task-queries";
 import { countSubtasks, titlesFromPaste } from "@/lib/tasks";
 import { dropText, keepText, unsavedText } from "@/lib/unsaved-text";
 
@@ -105,7 +100,9 @@ function TaskTitle({ task, onSaved }: EditedProps) {
       name={`The title of ${task.key}`}
       className="-ml-2 px-2 py-1 text-xl font-semibold"
       value={task.title}
-      onSave={(title) => patchTask.mutateAsync({ task, patch: { title } })}
+      onSave={(title, expected) =>
+        patchTask.mutateAsync({ task, patch: { title, expected: { title: expected } } })
+      }
       onSaved={onSaved}
       validate={(title) =>
         titleInput.safeParse(title).success ? undefined : "Use 1 to 200 characters."
@@ -127,7 +124,12 @@ function TaskDescription({ task, onSaved }: EditedProps) {
         className="-ml-2 px-2 py-1.5 leading-relaxed"
         placeholder="Add a description"
         value={task.description}
-        onSave={(description) => patchTask.mutateAsync({ task, patch: { description } })}
+        onSave={(description, expected) =>
+          patchTask.mutateAsync({
+            task,
+            patch: { description, expected: { description: expected } },
+          })
+        }
         onSaved={onSaved}
         validate={(description) =>
           description.trim().length > MAX_DESCRIPTION_LENGTH
@@ -208,7 +210,7 @@ function NewSubtaskForm({ task }: { task: TaskDetail }) {
   const [title, setTitle] = useState(() => unsavedText(id) ?? "");
   const [error, setError] = useState<string>();
   const create = useCreateSubtasks();
-  const undoSubtasks = useUndoSubtasks();
+  const undoCreate = useUndoCreate();
   const openTask = useOpenTask();
   const undoable = useUndoable();
   const toast = useToast();
@@ -248,7 +250,12 @@ function NewSubtaskForm({ task }: { task: TaskDetail }) {
       } else {
         toast({
           message: `Added ${countSubtasks(created.subtasks.length)}`,
-          undo: undoable(() => undoSubtasks.mutateAsync(created)),
+          undo: undoable(() =>
+            undoCreate.mutateAsync({
+              ids: created.subtasks.map((subtask) => subtask.id),
+              changed: created.changed,
+            }),
+          ),
         });
       }
 

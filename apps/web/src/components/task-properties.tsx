@@ -114,7 +114,12 @@ export function TaskProperties({ task, onSaved }: Props) {
               ? `${task.parentClientTicket}, from ${task.parent?.key}`
               : "None"
           }
-          onSave={(clientTicket) => patchTask.mutateAsync({ task, patch: { clientTicket } })}
+          onSave={(clientTicket, expected) =>
+            patchTask.mutateAsync({
+              task,
+              patch: { clientTicket, expected: { clientTicket: expected } },
+            })
+          }
           onSaved={onSaved}
           validate={(ticket) =>
             ticketInput.safeParse(ticket).success ? undefined : "No spaces, up to 50 characters."

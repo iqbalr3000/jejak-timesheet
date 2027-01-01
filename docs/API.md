@@ -271,12 +271,16 @@ curl -X POST -H 'content-type: application/json' \
 
 curl -X PATCH -H 'content-type: application/json' \
   -d '{"status":"done"}' http://localhost:3100/api/tasks/SHOP-12
-# 200 {"task":…,"changed":[{"id":"…","from":"in_progress","to":"done"}],"stopped": Entry | null}
+# 200 {"task":…,"changed":[{"id":"…","from":"in_progress","to":"done"}],"replaced":{"assigneeId":"…","dueDate":null},"stopped": Entry | null}
 # 409 conflict with details.openSubtasks
 
 curl -X POST -H 'content-type: application/json' \
   -d '{"changed":[{"id":"…","from":"in_progress","to":"done"}],"resumeEntryId":"…"}' \
   http://localhost:3100/api/tasks/undo-status
+# 204 · 409 conflict
+
+curl -X POST -H 'content-type: application/json' \
+  -d '{"ids":["…"],"changed":[]}' http://localhost:3100/api/tasks/undo-create
 # 204 · 409 conflict
 
 curl -X DELETE http://localhost:3100/api/tasks/SHOP-12
@@ -306,6 +310,14 @@ with it, and the hours stay without the link.
 - `changed` lists every task whose status changed, parents included. A task that was `done` also
   carries its `finishedAt`. Send the list back to `undo-status` to restore the statuses and finish
   times; `resumeEntryId` lets the stopped timer run on.
+- `PATCH` also takes `"expected"` with any of `title`, `description`, `clientTicket`, `assigneeId`
+  and `dueDate`: when the task no longer has those values, the answer is `409` and nothing changes.
+  A value that is already the new one is accepted.
+- `replaced` is the assignee and due date the task had just before the `PATCH`.
+- `undo-status` answers `409` too when it would leave an open subtask under a finished task.
+- `undo-create` removes tasks you just created, all or none. It answers `409` once one of them was
+  changed, deleted or commented on, or has time or subtasks. Name each id once. `changed` comes from
+  adding subtasks.
 - `trackedMinutes` counts everyone's time on the task, and `totalMinutes` adds its subtasks.
   `minutesByPerson` covers everyone for the owner and only yourself for a member.
 - `done=recent` returns tasks finished in the last 14 days, `done=all` up to 500.

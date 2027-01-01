@@ -1,6 +1,7 @@
 import type { Entry, TimerStartResponse } from "@jejak/shared/entries";
 import { formatDuration, minutesBetween } from "@jejak/shared/time";
 
+import { rememberProject } from "@/lib/project-choice";
 import { type TimerStart, useStartTimer } from "@/lib/queries";
 import { useUndoStart } from "@/lib/task-queries";
 
@@ -12,9 +13,15 @@ function lengthOf({ startedAt, endedAt }: Entry): string {
   return formatDuration(minutesBetween(new Date(startedAt), new Date(endedAt ?? startedAt)));
 }
 
-function startMessage({ started, stopped, changed }: TimerStartResponse): string {
+type StartOptions = { leftOutProject?: string; onStarted?: (started: Entry) => void };
+
+function startMessage(
+  { started, stopped, changed }: TimerStartResponse,
+  { leftOutProject }: StartOptions,
+): string {
   const moved = changed.some((change) => change.id === started.taskId) ? ", now in progress" : "";
-  const start = `Started “${started.title}”${moved}`;
+  const without = leftOutProject ? ` without ${leftOutProject}, which is archived` : "";
+  const start = `Started “${started.title}”${moved}${without}`;
 
   return stopped ? `Stopped “${stopped.title}” after ${lengthOf(stopped)}. ${start}` : start;
 }
@@ -35,9 +42,15 @@ export function useTimerActions() {
     }
   };
 
-  const startTimer = async (input: TimerStart): Promise<void> => {
-    const result = await start.mutateAsync(input);
-    toast({ message: startMessage(result), undo: undoable(() => putBack(result)) });
+  const startTimer = async (input: TimerStart, options: StartOptions = {}): Promise<void> => {
+    await saveNote();
+    const result = await start.mutateAsync({ input, onStarted: options.onStarted });
+
+    if (!options.leftOutProject) {
+      rememberProject(result.started.projectId);
+    }
+
+    toast({ message: startMessage(result, options), undo: undoable(() => putBack(result)) });
   };
 
   return { startTimer, isStarting: start.isPending };

@@ -9,7 +9,7 @@ import { FieldError } from "@/components/field-error";
 import { CheckIcon } from "@/components/icons";
 import { OwnLimits } from "@/components/own-limits";
 import { SheetPage } from "@/components/sheet-page";
-import { fieldErrors } from "@/lib/api";
+import { errorMessage, fieldErrors } from "@/lib/api";
 import { useProjects } from "@/lib/project-queries";
 import { useSettings, useUpdateSettings } from "@/lib/queries";
 import { applyTheme } from "@/lib/theme";
@@ -222,7 +222,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
         </div>
         {saveTheme.isError && (
           <p className="mt-1 text-sm text-danger">
-            The theme wasn't saved: {saveTheme.error.message}
+            The theme wasn't saved: {errorMessage(saveTheme.error)}
           </p>
         )}
       </fieldset>
@@ -236,7 +236,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
             Saved
           </span>
         )}
-        {save.isError && <span className="text-danger">{save.error.message}</span>}
+        {save.isError && <span className="text-danger">{errorMessage(save.error)}</span>}
       </div>
     </form>
   );

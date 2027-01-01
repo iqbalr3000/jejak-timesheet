@@ -22,6 +22,7 @@ import {
 import { TimerButton, useIsTimerOn } from "./timer-button";
 
 const REFOCUS_WITHIN_MS = 3000;
+const REFOCUS_AFTER_LEAVING_MS = 10_000;
 const iconButton =
   "relative z-1 inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-lg hover:bg-hover pointer-coarse:size-11";
 
@@ -40,6 +41,26 @@ function useFocusAfterMove(taskId: string) {
   }, [taskId]);
 
   return holder;
+}
+
+export function useFocusAfterLeaving(taskIds: string[]) {
+  const list = useRef<HTMLDivElement>(null);
+  const before = useRef(taskIds);
+
+  useEffect(() => {
+    const position = before.current.indexOf(lastMove.taskId);
+    const wasOwnMove = Date.now() - lastMove.at < REFOCUS_AFTER_LEAVING_MS;
+    const hasLeft = wasOwnMove && position >= 0 && !taskIds.includes(lastMove.taskId);
+    before.current = taskIds;
+
+    if (hasLeft && document.activeElement === document.body) {
+      const rows = list.current?.querySelectorAll("li") ?? [];
+      const nearest = rows[Math.min(position, rows.length - 1)]?.querySelector("button");
+      (nearest ?? list.current)?.focus();
+    }
+  }, [taskIds]);
+
+  return list;
 }
 
 function StatusButton({ task }: { task: Task }) {
@@ -83,7 +104,7 @@ function DueDateButton({ task, isSubtask }: { task: Task; isSubtask: boolean }) 
   const isQuiet = shown === null && !isSubtask;
   const color = isOverdue ? "font-medium text-danger" : "text-muted";
   const visibility = isQuiet
-    ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden"
+    ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
     : "";
 
   return (

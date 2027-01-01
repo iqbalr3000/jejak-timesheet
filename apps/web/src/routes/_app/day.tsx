@@ -13,6 +13,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "@/components/icons"
 import { DayProgress } from "@/components/progress";
 import { TimesheetPage } from "@/components/sheet-page";
 import { TimerCard } from "@/components/timer-card";
+import { errorMessage } from "@/lib/api";
 import { isWorkDay, longDate, todayIn } from "@/lib/dates";
 import { totalMinutes } from "@/lib/day-total";
 import { useNow } from "@/lib/hooks";
@@ -115,7 +116,7 @@ function DayView({ settings }: { settings: Settings }) {
 
       {daysOff.isError && (
         <p role="alert" className="mb-8 text-danger">
-          Couldn't load the day off status: {daysOff.error.message}
+          Couldn't load the day off status: {errorMessage(daysOff.error)}
         </p>
       )}
 
@@ -157,7 +158,7 @@ function DayView({ settings }: { settings: Settings }) {
       {entries.isPending && <p className="text-muted">Loading entries…</p>}
       {entries.isError && (
         <p role="alert" className="text-danger">
-          Couldn't load entries: {entries.error.message}
+          Couldn't load entries: {errorMessage(entries.error)}
         </p>
       )}
       {entries.isSuccess && list.length === 0 && (

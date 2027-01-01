@@ -10,6 +10,7 @@ import {
 } from "@jejak/shared/time";
 import { useState } from "react";
 
+import { errorMessage } from "@/lib/api";
 import { zonedToInstant } from "@/lib/dates";
 import { startedLabel } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
@@ -20,6 +21,7 @@ import { clientIdOf } from "@/lib/usage";
 
 import { useAnnounceStop } from "./announce-stop";
 import { WarnIcon } from "./icons";
+import { useRunningEntry } from "./running-entry";
 
 type Props = {
   running: Entry;
@@ -75,6 +77,8 @@ function ForgottenBanner({ running, now, timeZone, expectedMinutes, onKeepRunnin
   const [endDate, setEndDate] = useState(() => localDate(end, timeZone));
   const [endTime, setEndTime] = useState(() => localTime(end, timeZone));
   const [error, setError] = useState("");
+  const [isStopping, setIsStopping] = useState(false);
+  const { saveNote } = useRunningEntry();
   const stop = useStopTimer();
   const announceStop = useAnnounceStop();
 
@@ -92,14 +96,17 @@ function ForgottenBanner({ running, now, timeZone, expectedMinutes, onKeepRunnin
     }
 
     setError("");
-    stop.mutate(endedAt.toISOString(), {
-      onSuccess: (entry) =>
+    setIsStopping(true);
+    void saveNote()
+      .then(() => stop.mutateAsync(endedAt.toISOString()))
+      .then((entry) =>
         announceStop(
           entry,
           `Stopped “${entry.title}” at ${localTime(endedAt, timeZone)} · ${formatDuration(minutesBetween(startedAt, endedAt))}`,
         ),
-      onError: (stopError) => setError(stopError.message),
-    });
+      )
+      .catch((stopError: unknown) => setError(errorMessage(stopError)))
+      .finally(() => setIsStopping(false));
   };
 
   return (
@@ -144,16 +151,20 @@ function ForgottenBanner({ running, now, timeZone, expectedMinutes, onKeepRunnin
             />
           </div>
         </div>
-        {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            {error}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap gap-2 self-end">
         <button
           type="button"
           className="btn btn-primary"
           onClick={stopAtChosenTime}
-          disabled={stop.isPending}
+          disabled={isStopping}
         >
-          {stop.isPending ? "Stopping…" : "Stop at this time"}
+          {isStopping ? "Stopping…" : "Stop at this time"}
         </button>
         <button type="button" className="btn btn-ghost" onClick={onKeepRunning}>
           Keep running

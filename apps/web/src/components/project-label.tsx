@@ -1,4 +1,4 @@
-import type { Project } from "@jejak/shared/projects";
+import { type Project, projectName } from "@jejak/shared/projects";
 
 import { useProjects } from "@/lib/project-queries";
 import { projectDotColor } from "@/lib/projects";
@@ -22,11 +22,13 @@ export function ProjectLabel({ projectId, taskKey }: LabelProps) {
     return null;
   }
 
+  const name = projectName(project, projects);
+
   return (
     <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 text-sm text-muted">
       <ProjectDot projects={projects} projectId={project.id} />
-      <span className="min-w-0 truncate" title={project.name}>
-        {project.name}
+      <span className="min-w-0 truncate" title={name}>
+        {name}
         {taskKey && `, ${taskKey}`}
       </span>
     </span>

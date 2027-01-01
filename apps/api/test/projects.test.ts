@@ -207,6 +207,17 @@ describe("PATCH /api/projects/:id", () => {
     expect((await readProject(restored)).archivedAt).toBeNull();
   });
 
+  it("keeps the first date when archived twice", async () => {
+    const { id } = await createProject("SHOP");
+    const first = await readProject(await archive(id));
+    const nextDay = buildApp(db, pool, () => new Date("2026-12-17T06:00:00Z"));
+
+    const res = await call(nextDay, "PATCH", `/projects/${id}`, { archived: true });
+
+    expect(first.archivedAt).toBe("2026-12-16T06:00:00.000Z");
+    expect((await readProject(res)).archivedAt).toBe(first.archivedAt);
+  });
+
   it("rejects a code another project uses", async () => {
     await createProject("SHOP");
     const { id } = await createProject("BLOG");
@@ -425,6 +436,27 @@ describe("filters on entries and the CSV", () => {
     expect((await csv(`&project=${shopId}`)).split("\r\n")[0]).toBe(
       "Date,Start,End,Ticket,Task,Notes,Duration,Minutes",
     );
+  });
+
+  it("tell two projects with the same name apart in the CSV", async () => {
+    const projectIds = [];
+
+    for (const key of ["WEB", "SITE"]) {
+      const res = await call(app, "POST", "/projects", { key, name: "Website", client: "Twins" });
+      projectIds.push((await readProject(res)).id);
+    }
+
+    await insertHour(ownerId, 20, projectIds[0], "First site");
+    await insertHour(ownerId, 21, projectIds[1], "Second site");
+    const twins = "from=2026-12-20&to=2026-12-21";
+    const csv = await (await call(app, "GET", `/reports/entries.csv?${twins}`)).text();
+
+    expect(csv.split("\r\n")).toEqual([
+      "Date,Start,End,Ticket,Task,Notes,Duration,Minutes,Project",
+      "2026-12-20,09:00,10:00,,First site,,1:00,60,Website (WEB)",
+      "2026-12-21,09:00,10:00,,Second site,,1:00,60,Website (SITE)",
+      "",
+    ]);
   });
 
   it("still include an archived project", async () => {

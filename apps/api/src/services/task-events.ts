@@ -145,10 +145,10 @@ export async function recordEvents(
   return { rows, notices: await notify(tx, actor, rows) };
 }
 
-export async function forgetAddedSubtask(
+export async function forgetAddedSubtasks(
   tx: Transaction,
   actor: Actor,
-  subtask: { parentId: string; createdAt: Date },
+  subtask: { parentId: string; createdAt: Date; count: number },
   now: Date,
 ): Promise<void> {
   if (now.getTime() - subtask.createdAt.getTime() >= TAKE_BACK_MS) {
@@ -167,7 +167,7 @@ export async function forgetAddedSubtask(
       ),
     )
     .for("update");
-  const left = Number(added?.toValue ?? 0) - 1;
+  const left = Number(added?.toValue ?? 0) - subtask.count;
 
   if (added && left > 0) {
     await tx

@@ -5,6 +5,7 @@ import {
   projects,
   type TaskRow,
   type Transaction,
+  taskEvents,
   tasks,
   users,
 } from "@jejak/db";
@@ -15,6 +16,8 @@ import { addSubtasks, moveTask, openSubtasks, type StatusChange } from "@jejak/s
 import {
   type CreateTaskInput,
   type DoneScope,
+  MAX_LABEL_CHOICES,
+  MAX_OWN_TASKS,
   type NewSubtask,
   type PatchTaskInput,
   type PatchTaskResponse,
@@ -23,6 +26,7 @@ import {
   type Task,
   type TaskDetail,
   type TaskWithSubtasks,
+  type UndoCreateInput,
   type UndoStartInput,
   type UndoStatusInput,
 } from "@jejak/shared/tasks";
@@ -32,26 +36,28 @@ import {
   count,
   desc,
   eq,
+  exists,
   getTableColumns,
   gte,
+  inArray,
   isNotNull,
   isNull,
   ne,
+  or,
   type SQL,
   sql,
   sum,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import type { Actor, Viewer } from "../types";
 import { deleteRunningEntry, resumeStoppedEntry, stopTimerOnTasks, toEntry } from "./entries";
-import { forgetAddedSubtask, type NewEvent, recordEvents, statusEvents } from "./task-events";
+import { forgetAddedSubtasks, type NewEvent, recordEvents, statusEvents } from "./task-events";
 import { anyOf, findTask, lockFamily, saveStatusChanges, taskNotFound } from "./task-status";
 import { lockActiveUser } from "./users";
 
 const MS_PER_DAY = 86_400_000;
 const MAX_DONE_TASKS = 500;
-const MAX_OWN_TASKS = 500;
-const MAX_LABEL_CHOICES = 200;
 
 const { description: _description, ...listColumns } = getTableColumns(tasks);
 
@@ -480,6 +486,22 @@ function fieldEvents(
   return events;
 }
 
+// A value that is already the new one counts as expected: that save only lost its answer.
+function wasChangedSince(
+  task: TaskRow,
+  expected: NonNullable<PatchTaskInput["expected"]>,
+  next: PatchTaskInput,
+): boolean {
+  const fields = ["title", "description", "clientTicket", "assigneeId", "dueDate"] as const;
+
+  return fields.some(
+    (field) =>
+      expected[field] !== undefined &&
+      task[field] !== expected[field] &&
+      task[field] !== next[field],
+  );
+}
+
 export async function patchTask(
   db: Database,
   viewer: Viewer,
@@ -487,7 +509,7 @@ export async function patchTask(
   patch: PatchTaskInput,
   now: Date,
 ): Promise<PatchTaskResponse> {
-  const { status, closeSubtasks = false, ...fields } = patch;
+  const { status, closeSubtasks = false, expected, ...fields } = patch;
 
   const saved = await db.transaction(async (tx) => {
     await lockActiveUser(tx, viewer.userId);
@@ -499,6 +521,10 @@ export async function patchTask(
     }
 
     const { task } = family;
+
+    if (expected && wasChangedSince(task, expected, fields)) {
+      throw new AppError("conflict", 409, "It was changed elsewhere meanwhile.");
+    }
 
     if (fields.assigneeId !== task.assigneeId) {
       await assertAssignable(tx, [fields.assigneeId]);
@@ -527,14 +553,89 @@ export async function patchTask(
     const stopped: EntryRow | null =
       finishedIds.length > 0 ? await stopTimerOnTasks(tx, viewer.userId, finishedIds, now) : null;
 
-    return { id: task.id, changed, stopped };
+    const replaced = { assigneeId: task.assigneeId, dueDate: task.dueDate };
+
+    return { id: task.id, changed, replaced, stopped };
   });
 
   return {
     task: await getTask(db, saved.id, viewer, now),
     changed: saved.changed,
+    replaced: saved.replaced,
     stopped: saved.stopped && (await toEntry(db, saved.stopped)),
   };
+}
+
+type Batch = { parentId: string; createdAt: Date; count: number };
+
+function subtaskBatches(rows: Pick<TaskRow, "parentId" | "createdAt">[]): Batch[] {
+  const batches = new Map<string, Batch>();
+
+  for (const { parentId, createdAt } of rows) {
+    if (parentId) {
+      const key = `${parentId} ${createdAt.getTime()}`;
+      const count = (batches.get(key)?.count ?? 0) + 1;
+      batches.set(key, { parentId, createdAt, count });
+    }
+  }
+
+  return [...batches.values()];
+}
+
+export async function undoCreate(
+  db: Database,
+  actor: Actor,
+  { ids, changed }: UndoCreateInput,
+  now: Date,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const parentIds = tx.select({ id: tasks.parentId }).from(tasks).where(anyOf(tasks.id, ids));
+    await tx
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(inArray(tasks.id, parentIds))
+      .orderBy(asc(tasks.id))
+      .for("no key update");
+    const created = await tx
+      .select(listColumns)
+      .from(tasks)
+      .where(anyOf(tasks.id, ids))
+      .orderBy(asc(tasks.id))
+      .for("update");
+    const isAsCreated = created.every(
+      (task) =>
+        task.createdBy === actor.userId && task.updatedAt.getTime() === task.createdAt.getTime(),
+    );
+
+    if (created.length !== ids.length || !isAsCreated || (await areInUse(tx, ids))) {
+      throw new AppError("conflict", 409, "It has changed since, so nothing was undone");
+    }
+
+    await tx.delete(tasks).where(anyOf(tasks.id, ids));
+
+    for (const batch of subtaskBatches(created)) {
+      await forgetAddedSubtasks(tx, actor, batch, now);
+    }
+
+    await putStatusesBack(tx, actor, changed, now);
+  });
+}
+
+async function areInUse(tx: Transaction, ids: string[]): Promise<boolean> {
+  const [use] = await tx
+    .select({
+      hasTime: exists(tx.select().from(entries).where(anyOf(entries.taskId, ids))),
+      hasSubtasks: exists(tx.select().from(tasks).where(anyOf(tasks.parentId, ids))),
+      hasHistory: exists(
+        tx
+          .select()
+          .from(taskEvents)
+          .where(and(anyOf(taskEvents.taskId, ids), ne(taskEvents.kind, "created"))),
+      ),
+    })
+    .from(sql`(select 1) as one`);
+
+  return Object.values(use ?? {}).some(Boolean);
 }
 
 export async function undoStatusChanges(
@@ -587,10 +688,12 @@ async function putStatusesBack(
   }
 
   const ids = changed.map((change) => change.id);
+  const parentIds = tx.select({ id: tasks.parentId }).from(tasks).where(anyOf(tasks.id, ids));
+  // Parents are locked too: an undo of a parent and one of a subtask must see each other.
   const current = await tx
     .select({ id: tasks.id, status: tasks.status })
     .from(tasks)
-    .where(anyOf(tasks.id, ids))
+    .where(or(anyOf(tasks.id, ids), inArray(tasks.id, parentIds)))
     .orderBy(asc(isNotNull(tasks.parentId)), asc(tasks.id))
     .for("no key update");
   const statuses = new Map(current.map((task) => [task.id, task.status]));
@@ -612,9 +715,34 @@ async function putStatusesBack(
     from ${before}
     where ${tasks.id} = before.id
   `);
+  await assertNoOpenSubtaskUnderDone(tx, ids);
 
   const reversed = changed.map(({ id, from, to }) => ({ id, from: to, to: from }));
   await recordEvents(tx, actor, statusEvents(reversed), now);
+}
+
+async function assertNoOpenSubtaskUnderDone(tx: Transaction, ids: string[]): Promise<void> {
+  const parent = alias(tasks, "parent");
+  const [stray] = await tx
+    .select({ id: tasks.id })
+    .from(tasks)
+    .innerJoin(parent, eq(parent.id, tasks.parentId))
+    .where(
+      and(
+        ne(tasks.status, "done"),
+        eq(parent.status, "done"),
+        or(anyOf(tasks.id, ids), anyOf(parent.id, ids)),
+      ),
+    )
+    .limit(1);
+
+  if (stray) {
+    throw new AppError(
+      "conflict",
+      409,
+      "That would leave an open subtask under a finished task, so nothing was undone",
+    );
+  }
 }
 
 function finishTimeBefore({ from, finishedAt }: StatusChange, now: Date): Date | null {
@@ -651,7 +779,7 @@ export async function deleteTask(
 
     if (deleted?.parentId) {
       const { parentId, createdAt } = deleted;
-      await forgetAddedSubtask(tx, viewer, { parentId, createdAt }, now);
+      await forgetAddedSubtasks(tx, viewer, { parentId, createdAt, count: 1 }, now);
     }
   });
 }

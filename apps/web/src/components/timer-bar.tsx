@@ -3,6 +3,7 @@ import type { Settings } from "@jejak/shared/settings";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 
+import { errorMessage } from "@/lib/api";
 import { isWorkDay, todayIn } from "@/lib/dates";
 import { totalMinutes } from "@/lib/day-total";
 import { formatElapsed } from "@/lib/format";
@@ -71,9 +72,7 @@ function RunningBar({ running, settings }: { running: Entry; settings: Settings 
 
   const closeNote = () => {
     setIsEditingNote(false);
-    entry
-      .saveNote()
-      .catch((error: Error) => toast({ message: `The note wasn't saved: ${error.message}` }));
+    entry.saveNote().catch((error: unknown) => toast({ message: errorMessage(error) }));
   };
 
   return (
@@ -83,7 +82,7 @@ function RunningBar({ running, settings }: { running: Entry; settings: Settings 
         className="btn btn-primary btn-icon"
         aria-label="Stop timer"
         onClick={entry.stop}
-        disabled={entry.isBusy}
+        disabled={entry.isStopping}
       >
         <StopIcon />
       </button>
@@ -179,7 +178,7 @@ function StartBar() {
   };
 
   const start = (input: TimerStart) =>
-    void startTimer(input).catch((failure: Error) => toast({ message: failure.message }));
+    void startTimer(input).catch((failure: unknown) => toast({ message: errorMessage(failure) }));
 
   const startTyped = () => {
     const found = validateTitleAndTicket(title, ticket).title;
@@ -200,8 +199,13 @@ function StartBar() {
       onSubmit={submit}
       noValidate
       aria-label="Start timer"
-      className={`${barClass} bg-surface`}
+      className={`${barClass} flex-wrap bg-surface`}
     >
+      {error && (
+        <p id="bar-title-error" role="alert" className="basis-full text-sm text-danger">
+          {error}
+        </p>
+      )}
       <button type="submit" className="btn btn-icon" aria-label="Start timer" disabled={isStarting}>
         <PlayIcon />
       </button>
@@ -221,11 +225,6 @@ function StartBar() {
         />
       </div>
       <ProjectPicker id="bar-project" projectId={projectId} onPick={pickProject} isCompact />
-      {error && (
-        <p id="bar-title-error" role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
     </form>
   );
 }

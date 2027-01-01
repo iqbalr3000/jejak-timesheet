@@ -10,6 +10,7 @@ import { z } from "zod";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { ProgressBar } from "@/components/progress";
 import { TimesheetPage } from "@/components/sheet-page";
+import { errorMessage } from "@/lib/api";
 import {
   addMonths,
   isWorkDay,
@@ -46,11 +47,11 @@ function CalendarPage() {
   const projects = useProjects().data;
   const limits = useLimits();
 
-  if (limits.isError) {
+  if (limits.isError && !limits.data) {
     return (
       <TimesheetPage>
         <p role="alert" className="text-danger">
-          Couldn't load the limits: {limits.error.message}
+          Couldn't load the limits: {errorMessage(limits.error)}
         </p>
       </TimesheetPage>
     );
@@ -232,16 +233,16 @@ function CalendarView({ settings, projects, limits }: ViewProps) {
 
       {days.isError && (
         <p role="alert" className="mb-3 text-danger">
-          Couldn't load totals: {days.error.message}
+          Couldn't load totals: {errorMessage(days.error)}
         </p>
       )}
       {daysOff.isError && (
         <p role="alert" className="mb-3 text-danger">
-          Couldn't load days off: {daysOff.error.message}
+          Couldn't load days off: {errorMessage(daysOff.error)}
         </p>
       )}
 
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+      <div className="grid grid-cols-7 gap-0.5 sm:gap-2">
         {weekdays.map((weekday) => (
           <div key={weekday} className="px-1.5 py-1 text-[13px] font-semibold text-muted">
             {weekday}

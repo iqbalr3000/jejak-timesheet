@@ -14,7 +14,7 @@ type Props = { task: Task; hasText?: boolean };
 
 export function TimerButton({ task, hasText = false }: Props) {
   const isOn = useIsTimerOn(task.id);
-  const { stop, isBusy } = useRunningEntry();
+  const { stop, isStopping } = useRunningEntry();
   const { start, isStarting } = useTaskActions();
   const label = isOn ? "Stop timer" : "Start timer";
   const look = isOn ? "btn-primary" : hasText ? "" : "btn-ghost";
@@ -26,7 +26,7 @@ export function TimerButton({ task, hasText = false }: Props) {
       aria-label={hasText ? undefined : `${label} on ${task.key}`}
       title={hasText ? undefined : label}
       onClick={() => (isOn ? stop() : start(task))}
-      disabled={isOn ? isBusy : isStarting}
+      disabled={isOn ? isStopping : isStarting}
     >
       {isOn ? <StopIcon /> : <PlayIcon />}
       {hasText && label}

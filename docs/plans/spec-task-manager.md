@@ -108,20 +108,25 @@ Theme, light / dark. Font: Inter only. Base size 15 px.
 
 | Token | Light | Dark |
 |---|---|---|
-| frame (behind the sheet) | `#f5f5f4` | `#0c0a09` |
-| background | `#ffffff` | `#1a1715` |
-| subtle surface | `#fafaf9` | `#221e1b` |
-| hover | `#f0efee` | `#2b2623` |
-| line | `#e7e5e4` | `#332e2a` |
-| field border | `#8c8580` | `#7d756f` |
-| text | `#1c1917` | `#fafaf9` |
-| muted text | `#57534e` | `#a8a29e` |
-| accent | `#2563eb` | `#60a5fa` |
-| text on accent | `#ffffff` | `#0b1220` |
-| accent, soft | `#eff4ff` | `#1b2740` |
-| done | `#15803d` | `#4ade80` |
-| over, in progress | `#b45309` | `#fbbf24` |
-| overdue, delete | `#b91c1c` | `#f87171` |
+| frame (behind the sheet) | `#f4f4f8` | `#0b0b10` |
+| background | `#ffffff` | `#14141b` |
+| subtle surface | `#fafafc` | `#1b1b24` |
+| hover | `#eeeef4` | `#252530` |
+| line | `#e4e4ec` | `#2c2c38` |
+| field border | `#82828f` | `#73738a` |
+| text | `#17171f` | `#f3f3f8` |
+| muted text | `#545463` | `#a5a5b8` |
+| accent | `#4b48c9` | `#9a9bff` |
+| text on accent | `#ffffff` | `#10101c` |
+| accent, soft | `#f0f0fd` | `#23234a` |
+| done | `#167a3c` | `#5fd38d` |
+| over, in progress | `#a84f08` | `#f0b44c` |
+| over, soft | `#fff7ea` | `#2d2416` |
+| overdue, delete | `#b4232f` | `#ff8a8a` |
+| delete, soft | `#fef1f2` | `#3a1c22` |
+
+These colors ("Iris") replace the prototype's warm greys and blue. The user chose them from three
+options shown on real screens on 2027-01-01.
 
 ## Claude input
 

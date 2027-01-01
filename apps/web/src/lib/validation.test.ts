@@ -1,7 +1,14 @@
 import { setupRequestSchema } from "@jejak/shared/auth";
 import { describe, expect, it } from "vitest";
 
-import { schemaErrors } from "./validation";
+import { schemaErrors, validateNote } from "./validation";
+
+describe("validateNote", () => {
+  it("accepts 5,000 characters and refuses one more", () => {
+    expect(validateNote("a".repeat(5000))).toBeUndefined();
+    expect(validateNote("a".repeat(5001))).toBe("Use at most 5,000 characters.");
+  });
+});
 
 const valid = { code: "abc", name: "Ada", email: "ada@jejak.test", password: "twelve-chars" };
 

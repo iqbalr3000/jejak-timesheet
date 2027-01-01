@@ -1,6 +1,6 @@
 ---
-status: building
-updated: 2026-12-31
+status: built
+updated: 2027-01-01
 related: [overview.md, roadmap.md, spec-task-manager.md, spec-auth.md, spec-tracking.md, spec-report.md]
 ---
 
@@ -32,7 +32,7 @@ The token table in `spec-task-manager.md`, light and dark, replaces the colors i
 `apps/web/src/styles.css`. Base size 15 px, 16 px in fields on touch screens. Controls are 34–36 px
 high with a mouse and at least 44 px on touch screens. The System, Light and Dark setting stays.
 
-Accent is blue. Green means done or target met, amber means over, red means delete or an error.
+Accent is violet-blue. Green means done or target met, amber means over, red means delete or an error.
 The favicon follows the accent.
 
 ## Layout
@@ -53,6 +53,19 @@ At the bottom of every page, except on today's Day page, where the timer card is
 - **Not running:** one field, "What are you working on?", with suggestions from past titles. Enter
   starts the timer; a suggestion brings its ticket.
 - It replaces the pill in the header.
+
+**A note that can't be saved** stays in this browser tab, also after a reload or a new login by the
+same person, and is sent again every 15 seconds. Over 5,000 characters the field says so and nothing
+is sent. Stop, "Stop at this time", Continue and starting another timer are refused until the running
+note is saved. Versions are sent one after the other, also while the browser says it is offline,
+because the server can be on the same computer. Text typed while a timer is starting becomes its
+note. If the timer was switched elsewhere, editing the previous entry shows the unsaved text. Undo
+after deleting an entry brings its unsaved text back. Closing the tab with unsaved text asks for
+confirmation. Signing out forgets it, and so does signing in as someone else in another tab or
+window. This one notices as soon as it is used again.
+
+**A lost connection** changes nothing on screen: pages and dialogs keep what they show and what was
+typed. "Can't reach Jejak's server" takes the page's place only when nothing was loaded yet.
 
 ## Pages
 

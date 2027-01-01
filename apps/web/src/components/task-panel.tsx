@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 
-import { errorMessage } from "@/lib/api";
+import { errorMessage, hasErrorCode } from "@/lib/api";
 import { useTask } from "@/lib/task-queries";
 
 import { AlertBox } from "./alert-box";
@@ -10,6 +10,8 @@ import { TaskMenu, TaskView } from "./task-view";
 
 export function TaskPanel({ taskKey }: { taskKey: string }) {
   const task = useTask(taskKey);
+  const isGone = hasErrorCode(task.error, "not_found");
+  const shown = isGone ? undefined : task.data;
   const navigate = useNavigate();
 
   const close = () => {
@@ -38,7 +40,7 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
       className="w-[min(520px,48vw)] flex-none overflow-auto border-l border-line px-5 pt-2.5 pb-8 max-[1000px]:hidden print:hidden"
     >
       <div className="-mr-2 mb-1 flex justify-end">
-        {task.data && <TaskMenu task={task.data} onDeleted={close} />}
+        {shown && <TaskMenu task={shown} onDeleted={close} />}
         <Link
           to="/tasks/$ref"
           params={{ ref: taskKey }}
@@ -52,8 +54,12 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
           <CloseIcon />
         </button>
       </div>
-      {task.data && <TaskView task={task.data} isPage={false} />}
-      {!task.data && task.isError && <AlertBox>{errorMessage(task.error)}</AlertBox>}
+      {shown && <TaskView task={shown} isPage={false} />}
+      {!shown && task.isError && (
+        <AlertBox>
+          {isGone ? "This task doesn't exist. It may have been deleted." : errorMessage(task.error)}
+        </AlertBox>
+      )}
       {task.isPending && <p className="text-muted">Loading…</p>}
     </aside>
   );

@@ -6,6 +6,7 @@ import {
   patchTaskSchema,
   projectTasksQuerySchema,
   searchQuerySchema,
+  undoCreateSchema,
   undoStatusSchema,
 } from "@jejak/shared/tasks";
 import { Hono } from "hono";
@@ -23,6 +24,7 @@ import {
   listOwnOpenTasks,
   listProjectTasks,
   patchTask,
+  undoCreate,
   undoStatusChanges,
 } from "../services/tasks";
 import type { AppEnv, RouteDeps } from "../types";
@@ -55,6 +57,10 @@ export function taskRoutes({ db, now }: RouteDeps) {
     .get("/labels", async (c) => c.json(await listLabels(db)))
     .post("/undo-status", zValidate("json", undoStatusSchema), async (c) => {
       await undoStatusChanges(db, c.var, c.req.valid("json"), now());
+      return c.body(null, 204);
+    })
+    .post("/undo-create", zValidate("json", undoCreateSchema), async (c) => {
+      await undoCreate(db, c.var, c.req.valid("json"), now());
       return c.body(null, 204);
     })
     .get("/:id", taskRef, async (c) =>

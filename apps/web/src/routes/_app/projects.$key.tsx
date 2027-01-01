@@ -1,4 +1,4 @@
-import type { Project } from "@jejak/shared/projects";
+import { type Project, projectName } from "@jejak/shared/projects";
 import { HIGHEST_PRIORITY } from "@jejak/shared/tasks";
 import { isDateString } from "@jejak/shared/time";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -84,7 +84,7 @@ function ProjectTasks({ project, projects }: { project: Project; projects: Proje
       title={
         <>
           <ProjectDot projects={projects} projectId={project.id} />
-          <span className="min-w-0 truncate">{project.name}</span>
+          <span className="min-w-0 truncate">{projectName(project, projects)}</span>
           {isArchived && <span className="chip">Archived</span>}
         </>
       }
@@ -205,6 +205,7 @@ type TasksProps = {
 function Tasks({ project, isList, onClearFilters, onShowAllDone }: TasksProps) {
   const { task: selectedKey, done = "recent", ...filters } = Route.useSearch();
   const loaded = useProjectTasks(project.id, done);
+  const projects = useProjects().data ?? [];
 
   if (loaded.isError && !loaded.data) {
     return <AlertBox>{errorMessage(loaded.error)}</AlertBox>;
@@ -233,7 +234,7 @@ function Tasks({ project, isList, onClearFilters, onShowAllDone }: TasksProps) {
   if (tasks.length === 0 && hiddenDoneCount === 0) {
     return (
       <div className="px-6 py-14 text-center text-muted">
-        <p className="font-semibold text-ink">No tasks in {project.name} yet</p>
+        <p className="font-semibold text-ink">No tasks in {projectName(project, projects)} yet</p>
         <p className="mb-4">Add a feature, then split it into subtasks.</p>
         {project.archivedAt === null && <NewTaskButton projectId={project.id} />}
       </div>

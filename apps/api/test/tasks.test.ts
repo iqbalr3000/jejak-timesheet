@@ -102,6 +102,20 @@ function insertHour(taskId: string | null, userId = ownerId, day = "2026-12-15")
   });
 }
 
+const tomorrowPatch = (ref: string, body: unknown) =>
+  call(
+    buildApp(db, pool, () => new Date(FIXED_NOW.getTime() + 86_400_000)),
+    "PATCH",
+    `/tasks/${ref}`,
+    body,
+    asMember,
+  );
+
+async function insertHourOn(ref: string) {
+  const { id } = await readTask(await call(app, "GET", `/tasks/${ref}`));
+  return insertHour(id, memberId);
+}
+
 describe("POST /api/projects/:id/tasks", () => {
   it("assigns a new task to its creator and starts it in To do", async () => {
     const task = await createTask({}, asMember);
@@ -422,6 +436,14 @@ describe("GET /api/search", () => {
     expect(found.tasks.map(({ title }) => title)).toEqual(["Open", "Finished"]);
   });
 
+  it("leaves out archived projects and their tasks", async () => {
+    await createTask({ title: "Shop window" });
+    await db.update(projects).set({ archivedAt: FIXED_NOW });
+
+    expect(await search("shop")).toEqual({ projects: [], tasks: [] });
+    expect(await search("")).toEqual({ projects: [], tasks: [] });
+  });
+
   it("puts the exact number first", async () => {
     for (let index = 0; index < 11; index++) {
       await createTask({ title: "Part" });
@@ -647,6 +669,270 @@ describe("POST /api/tasks/undo-status", () => {
   });
 });
 
+describe("undoing in a family that changed meanwhile", () => {
+  const undo = (changed: unknown) => call(app, "POST", "/tasks/undo-status", { changed });
+
+  it("doesn't reopen a subtask under a parent someone finished", async () => {
+    await createTask({ subtasks: [{ title: "Form" }] });
+    const { changed } = await readPatch(await setStatus("SHOP-2", "done"));
+    await call(app, "PATCH", "/tasks/SHOP-1", { status: "done" }, asMember);
+
+    expect((await undo(changed)).status).toBe(409);
+    expect(await statuses()).toEqual({ "SHOP-1": "done", "SHOP-2": "done" });
+  });
+
+  it("doesn't finish a parent that got an open subtask", async () => {
+    await createTask({ status: "done" });
+    const { changed } = await readPatch(await setStatus("SHOP-1", "todo"));
+    await call(app, "POST", "/tasks/SHOP-1/subtasks", { subtasks: [{ title: "Form" }] }, asMember);
+
+    expect((await undo(changed)).status).toBe(409);
+    expect(await statuses()).toEqual({ "SHOP-1": "todo", "SHOP-2": "todo" });
+  });
+
+  it("puts back only one of two undos that don't fit together, at the same moment", async () => {
+    const parent = await createTask({ subtasks: [{ title: "Form" }] });
+    const finishedSubtask = await readPatch(await setStatus("SHOP-2", "done"));
+    await setStatus("SHOP-1", "done");
+    const reopenedParent = await readPatch(await setStatus("SHOP-1", "in_progress"));
+    const other = await pool.connect();
+
+    try {
+      await other.query("begin");
+      await other.query("select id from tasks where id = $1 for update", [parent.id]);
+      const undos = [undo(finishedSubtask.changed), undo(reopenedParent.changed)];
+      await waitForBlockedQueries(pool, 2);
+      await other.query("commit");
+
+      const answers = (await Promise.all(undos)).map(({ status }) => status);
+      expect(answers.sort()).toEqual([204, 409]);
+    } finally {
+      other.release();
+    }
+  });
+});
+
+describe("PATCH /api/tasks/:id with the values it expects", () => {
+  it("puts a value back that nobody changed", async () => {
+    await createTask({ dueDate: "2026-12-29" });
+    await call(app, "PATCH", "/tasks/SHOP-1", { assigneeId: null, dueDate: null });
+
+    const res = await call(app, "PATCH", "/tasks/SHOP-1", {
+      assigneeId: ownerId,
+      expected: { assigneeId: null },
+    });
+
+    expect(await readPatch(res)).toMatchObject({ task: { assigneeId: ownerId, dueDate: null } });
+  });
+
+  it.each([
+    [{ assigneeId: "member" }, { assigneeId: null }],
+    [{ dueDate: "2027-01-05" }, { dueDate: null }],
+  ])("changes nothing after someone else set %o", async (theirs, expected) => {
+    await createTask({ assigneeId: null });
+    const change = "assigneeId" in theirs ? { assigneeId: memberId } : theirs;
+    await call(app, "PATCH", "/tasks/SHOP-1", change, asMember);
+    const before = await db.select().from(tasks);
+
+    const res = await call(app, "PATCH", "/tasks/SHOP-1", {
+      assigneeId: ownerId,
+      dueDate: "2026-12-29",
+      expected,
+    });
+
+    expect(res.status).toBe(409);
+    expect(await db.select().from(tasks)).toEqual(before);
+  });
+
+  it.each([
+    [{ title: "Theirs" }, { title: "Login" }],
+    [{ description: "Theirs" }, { description: "" }],
+    [{ clientTicket: "ACME-1" }, { clientTicket: "" }],
+  ])("doesn't write over a text someone else saved as %o", async (theirs, expected) => {
+    await createTask();
+    await call(app, "PATCH", "/tasks/SHOP-1", theirs, asMember);
+    const [field = ""] = Object.keys(theirs);
+
+    const res = await call(app, "PATCH", "/tasks/SHOP-1", { [field]: "MINE-1", expected });
+
+    expect(res.status).toBe(409);
+    expect(await readTask(await call(app, "GET", "/tasks/SHOP-1"))).toMatchObject(theirs);
+  });
+
+  it("accepts a text that was saved already, when only its answer got lost", async () => {
+    await createTask();
+    const save = { title: "Sign in", expected: { title: "Login" } };
+    await call(app, "PATCH", "/tasks/SHOP-1", save);
+
+    expect((await call(app, "PATCH", "/tasks/SHOP-1", save)).status).toBe(200);
+  });
+
+  it("only takes fields it can compare", async () => {
+    await createTask();
+
+    const res = await call(app, "PATCH", "/tasks/SHOP-1", { expected: { status: "todo" } });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("answers with the values it replaced, whatever the caller's screen showed", async () => {
+    await createTask({ dueDate: "2026-12-29" });
+    await call(app, "PATCH", "/tasks/SHOP-1", { dueDate: "2027-01-05" }, asMember);
+
+    const res = await call(app, "PATCH", "/tasks/SHOP-1", { dueDate: "2027-01-09" });
+
+    expect((await readPatch(res)).replaced).toEqual({ assigneeId: ownerId, dueDate: "2027-01-05" });
+  });
+});
+
+describe("POST /api/tasks/undo-create", () => {
+  const undo = (ids: string[], changed: unknown[] = [], headers = {}) =>
+    call(app, "POST", "/tasks/undo-create", { ids, changed }, headers);
+
+  async function addThree() {
+    await createTask({ status: "done" });
+    const res = await call(app, "POST", "/tasks/SHOP-1/subtasks", {
+      subtasks: ["a", "b", "c"].map((title) => ({ title })),
+    });
+    const { subtasks, changed } = createdSubtasksSchema.parse(await res.json());
+
+    return { ids: subtasks.map(({ id }) => id), changed };
+  }
+
+  it("removes the whole list and closes the parent it reopened", async () => {
+    const { ids, changed } = await addThree();
+
+    expect((await undo(ids, changed)).status).toBe(204);
+
+    expect(await statuses()).toEqual({ "SHOP-1": "done" });
+    const events = await (await call(app, "GET", "/tasks/SHOP-1/events")).json();
+    expect(events).toMatchObject({ events: [{ kind: "created" }] });
+  });
+
+  it("corrects the history of every parent it removes subtasks from", async () => {
+    const added: string[] = [];
+    await createTask();
+    await createTask();
+
+    for (const ref of ["SHOP-1", "SHOP-2"]) {
+      const res = await call(app, "POST", `/tasks/${ref}/subtasks`, {
+        subtasks: [{ title: "a" }, { title: "b" }],
+      });
+      added.push(...createdSubtasksSchema.parse(await res.json()).subtasks.map(({ id }) => id));
+    }
+
+    expect((await undo(added)).status).toBe(204);
+
+    for (const ref of ["SHOP-1", "SHOP-2"]) {
+      const events = await (await call(app, "GET", `/tasks/${ref}/events`)).json();
+      expect(events).toMatchObject({ events: [{ kind: "created" }] });
+    }
+  });
+
+  it("rejects a task that is named twice", async () => {
+    const task = await createTask();
+
+    expect((await undo([task.id, task.id])).status).toBe(400);
+    expect(await db.$count(tasks)).toBe(1);
+  });
+
+  it("removes a task that was just added", async () => {
+    const task = await createTask();
+
+    expect((await undo([task.id])).status).toBe(204);
+    expect(await db.$count(tasks)).toBe(0);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["has a comment", () => call(app, "POST", "/tasks/SHOP-3/comments", { body: "Hi" }, asMember)],
+    ["was changed", () => tomorrowPatch("SHOP-3", { title: "Better" })],
+    ["has time", () => insertHourOn("SHOP-3")],
+    ["was deleted", () => call(app, "DELETE", "/tasks/SHOP-3")],
+  ])("removes nothing when one of them %s", async (_what, use) => {
+    const { ids, changed } = await addThree();
+    await use();
+    const before = await statuses();
+
+    expect((await undo(ids, changed)).status).toBe(409);
+    expect(await statuses()).toEqual(before);
+  });
+
+  it("removes nothing when a new task already has subtasks", async () => {
+    const task = await createTask({ subtasks: [{ title: "Form" }] });
+
+    expect((await undo([task.id])).status).toBe(409);
+    expect(await db.$count(tasks)).toBe(2);
+  });
+
+  it("is refused for tasks someone else created, also for the owner", async () => {
+    const task = await createTask({}, asMember);
+
+    expect((await undo([task.id])).status).toBe(409);
+    expect(await db.$count(tasks)).toBe(1);
+  });
+
+  it("waits for a comment that is being written, and then keeps the task", async () => {
+    const task = await createTask();
+    const other = await pool.connect();
+
+    try {
+      await other.query("begin");
+      await other.query("select id from tasks where id = $1 for key share", [task.id]);
+      await other.query(
+        "insert into task_events (task_id, actor_id, kind, body, created_at) values ($1, $2, 'comment', 'Hi', now())",
+        [task.id, memberId],
+      );
+      const undoing = undo([task.id]);
+      await waitForBlockedQueries(pool, 1);
+      await other.query("commit");
+
+      expect((await undoing).status).toBe(409);
+      expect(await db.$count(tasks)).toBe(1);
+    } finally {
+      other.release();
+    }
+  });
+});
+
+describe("finishing a task in the moment its timer started", () => {
+  it("stops the timer after the shortest possible time", async () => {
+    await createTask();
+    await startOn("SHOP-1");
+
+    const { stopped } = await readPatch(await setStatus("SHOP-1", "done"));
+
+    expect(stopped?.endedAt).toBe(new Date(FIXED_NOW.getTime() + 1).toISOString());
+  });
+});
+
+describe("the limits of long lists", () => {
+  const insertMany = (count: number, labels: string) =>
+    pool.query(
+      `insert into tasks (project_id, number, title, assignee_id, created_by, labels)
+       select $1, n, 'Task ' || n, $2, $2, ${labels} from generate_series(1, $3::int) n`,
+      [shopId, ownerId, count],
+    );
+
+  it("shows at most 500 own tasks and 200 labels", async () => {
+    await insertMany(501, "array['Label ' || n]");
+
+    const own = await readTasks(await call(app, "GET", "/tasks?assignee=me"));
+    const labels = await (await call(app, "GET", "/tasks/labels")).json();
+
+    expect(own).toHaveLength(500);
+    expect(labels).toHaveLength(200);
+  });
+
+  it("finds at most 8 tasks", async () => {
+    await insertMany(9, "'{}'");
+
+    const found = await call(app, "GET", "/search?q=task");
+
+    expect(searchResultsSchema.parse(await found.json()).tasks).toHaveLength(8);
+    expect(await readTasks(await call(app, "GET", "/tasks?q=task"))).toHaveLength(8);
+  });
+});
+
 describe("POST /api/timer/undo-start", () => {
   const later = buildApp(db, pool, () => new Date(FIXED_NOW.getTime() + 60_000));
 
@@ -747,6 +1033,29 @@ describe("POST /api/timer/resume", () => {
     await insertHour(null, ownerId, "2026-12-16");
 
     expect((await resume(entry.id)).status).toBe(409);
+  });
+
+  it("says so when another entry is being saved after it", async () => {
+    const last = await insertHour(null);
+    const other = await pool.connect();
+
+    try {
+      await other.query("begin");
+      await other.query(
+        `insert into entries (user_id, title, note, started_at, ended_at)
+         values ($1, 'Later', '', '2026-12-15T05:00:00Z', '2026-12-15T06:00:00Z')`,
+        [ownerId],
+      );
+      const resuming = call(app, "POST", "/timer/resume", { entryId: last.id });
+      await waitForBlockedQueries(pool, 1);
+      await other.query("commit");
+      const res = await resuming;
+
+      expect(res.status).toBe(409);
+      expect((await readError(res)).code).toBe("conflict");
+    } finally {
+      other.release();
+    }
   });
 
   it("doesn't find someone else's entry", async () => {

@@ -1,3 +1,4 @@
+import { projectName } from "@jejak/shared/projects";
 import type { Settings } from "@jejak/shared/settings";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
@@ -151,8 +152,8 @@ function ProjectLinks({ viewedProjectKey, isOwner, onNewProject, onNavigate }: P
                   <span className="grid w-4 flex-none place-items-center">
                     <ProjectDot projects={projects} projectId={project.id} />
                   </span>
-                  <span className="min-w-0 truncate" title={project.name}>
-                    {project.name}
+                  <span className="min-w-0 truncate" title={projectName(project, projects)}>
+                    {projectName(project, projects)}
                   </span>
                 </Link>
               </li>

@@ -7,20 +7,24 @@ const typing = { entryId: "a", local: "typed", synced: "old" };
 
 describe("followRunningEntry", () => {
   it("starts from the server note of a new timer", () => {
-    expect(followRunningEntry(typing, { id: "b", note: "new" })).toEqual({
+    expect(followRunningEntry(typing, { id: "b", note: "new" }, null)).toEqual({
       entryId: "b",
       local: "new",
       synced: "new",
     });
   });
 
+  it("starts from text that couldn't be saved before, still to be saved", () => {
+    expect(followRunningEntry(null, { id: "a", note: "old" }, "typed")).toEqual(typing);
+  });
+
   it("keeps unsaved typing while the same timer is loaded again", () => {
-    expect(followRunningEntry(typing, { id: "a", note: "old" })).toBe(typing);
-    expect(followRunningEntry(typing, { id: "a", note: "from Claude" })).toBe(typing);
+    expect(followRunningEntry(typing, { id: "a", note: "old" }, "typed")).toBe(typing);
+    expect(followRunningEntry(typing, { id: "a", note: "from Claude" }, "typed")).toBe(typing);
   });
 
   it("holds nothing when no timer runs", () => {
-    expect(followRunningEntry(typing, null)).toBeNull();
+    expect(followRunningEntry(typing, null, null)).toBeNull();
   });
 });
 
@@ -45,6 +49,12 @@ describe("receiveServerNote", () => {
       local: "from Claude",
       synced: "from Claude",
     });
+  });
+
+  it("keeps the space typed at the end, which the server leaves out", () => {
+    const saved = { local: "Fixed the total. ", synced: "Fixed the total. " };
+
+    expect(receiveServerNote(saved, "Fixed the total.")).toBe(saved);
   });
 
   it("keeps what the user is typing when the server note changes", () => {

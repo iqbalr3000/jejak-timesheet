@@ -49,8 +49,14 @@ export function hasErrorCode(error: unknown, code: ErrorCode): boolean {
   return error instanceof ApiError && error.code === code;
 }
 
+export function wasRefused(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status < 500;
+}
+
+export class NoteNotSavedError extends Error {}
+
 export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError && error.status < 500) {
+  if (error instanceof NoteNotSavedError || wasRefused(error)) {
     return error.message;
   }
 

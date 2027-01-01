@@ -1,12 +1,20 @@
 import { TASK_STATUSES, type TaskStatus } from "@jejak/shared/task-status";
 import type { Task, TaskWithSubtasks } from "@jejak/shared/tasks";
-import { type DragEvent, type FormEvent, type KeyboardEvent, useState } from "react";
+import {
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { errorMessage } from "@/lib/api";
 import { useOpenTask } from "@/lib/open-task";
 import { useSettings } from "@/lib/queries";
-import { useCreateTask, useDeleteTask } from "@/lib/task-queries";
+import { useCreateTask, useUndoCreate } from "@/lib/task-queries";
 import { STATUS_NAMES } from "@/lib/tasks";
+import { dropText, endSending, keepText, startSending, textNotOnItsWay } from "@/lib/unsaved-text";
 
 import { FieldError } from "./field-error";
 import { ChevronDownIcon, ChevronRightIcon, CloseIcon, PlusIcon } from "./icons";
@@ -27,12 +35,19 @@ type Props = {
   onShowAllDone: () => void;
 };
 
+const addButtonId = (status: TaskStatus) => `add-to-${status}`;
+
 export function TaskBoard(props: Props) {
   const { projectId, tasks, selectedKey, isArchived } = props;
   const { changeStatus } = useTaskActions();
   const [dragged, setDragged] = useState<Task | null>(null);
   const [over, setOver] = useState<TaskStatus | null>(null);
   const [addingTo, setAddingTo] = useState<TaskStatus | null>(null);
+
+  const stopAdding = (status: TaskStatus) => {
+    setAddingTo(null);
+    document.getElementById(addButtonId(status))?.focus();
+  };
 
   const allowDrop = (event: DragEvent, status: TaskStatus) => {
     if (dragged) {
@@ -79,6 +94,7 @@ export function TaskBoard(props: Props) {
                 <button
                   type="button"
                   className="btn btn-ghost btn-icon"
+                  id={addButtonId(status)}
                   aria-label={`Add task to ${STATUS_NAMES[status]}`}
                   onClick={() => setAddingTo(status)}
                 >
@@ -87,7 +103,7 @@ export function TaskBoard(props: Props) {
               )}
             </div>
             {addingTo === status && (
-              <QuickAdd projectId={projectId} status={status} onClose={() => setAddingTo(null)} />
+              <QuickAdd projectId={projectId} status={status} onClose={() => stopAdding(status)} />
             )}
             <ul className="grid min-h-12 grid-cols-[minmax(0,1fr)] gap-2">
               {inColumn.map((task) => (
@@ -136,15 +152,38 @@ function focusOnMount(input: HTMLInputElement | null): void {
 }
 
 function QuickAdd({ projectId, status, onClose }: QuickAddProps) {
-  const [title, setTitle] = useState("");
+  const draftId = `quick-add-${projectId}-${status}`;
+  const [title, setTitle] = useState(() => textNotOnItsWay(draftId) ?? "");
   const [error, setError] = useState<string>();
+  const isOnScreen = useRef(true);
   const create = useCreateTask();
-  const remove = useDeleteTask();
+  const undoCreate = useUndoCreate();
   const openTask = useOpenTask();
   const undoable = useUndoable();
   const userId = useSettings().data?.id;
   const openNewTask = useNewTask();
   const toast = useToast();
+
+  const type = (text: string) => {
+    setTitle(text);
+    keepText(draftId, text);
+  };
+
+  useEffect(() => {
+    isOnScreen.current = true;
+    return () => {
+      isOnScreen.current = false;
+    };
+  }, []);
+
+  const close = () => {
+    // A title on its way stays kept, in case the server refuses it.
+    if (textNotOnItsWay(draftId) !== null) {
+      dropText(draftId);
+    }
+
+    onClose();
+  };
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
@@ -155,18 +194,27 @@ function QuickAdd({ projectId, status, onClose }: QuickAddProps) {
 
     setTitle("");
     setError(undefined);
+    startSending(draftId, title);
 
     try {
       const task = { title, status, assigneeId: userId };
       const added = await create.mutateAsync({ projectId, task });
+      dropText(draftId, title);
       toast({
         message: `Added ${added.key}`,
         action: { label: "Open", run: () => openTask(added.key) },
-        undo: undoable(() => remove.mutateAsync(added)),
+        undo: undoable(() => undoCreate.mutateAsync({ ids: [added.id], changed: [] })),
       });
     } catch (failure) {
+      const problem = `“${title}” wasn't added. ${errorMessage(failure)}`;
       setTitle((current) => (current === "" ? title : current));
-      setError(`“${title}” wasn't added. ${errorMessage(failure)}`);
+      setError(problem);
+
+      if (!isOnScreen.current) {
+        toast({ message: problem });
+      }
+    } finally {
+      endSending(draftId, title);
     }
   };
 
@@ -174,14 +222,14 @@ function QuickAdd({ projectId, status, onClose }: QuickAddProps) {
     const { continuesDraft } = openNewTask({ projectId, title, status });
 
     if (!continuesDraft) {
-      onClose();
+      close();
     }
   };
 
   const closeOnEscape = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.preventDefault();
-      onClose();
+      close();
     }
   };
 
@@ -197,7 +245,7 @@ function QuickAdd({ projectId, status, onClose }: QuickAddProps) {
         placeholder="What needs to be done?"
         autoComplete="off"
         value={title}
-        onChange={(event) => setTitle(event.target.value)}
+        onChange={(event) => type(event.target.value)}
         onKeyDown={closeOnEscape}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? "quick-add-error" : undefined}
@@ -207,12 +255,7 @@ function QuickAdd({ projectId, status, onClose }: QuickAddProps) {
         <button type="button" className="btn btn-ghost mr-auto px-2" onClick={addDetails}>
           More details
         </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-icon"
-          aria-label="Close"
-          onClick={onClose}
-        >
+        <button type="button" className="btn btn-ghost btn-icon" aria-label="Close" onClick={close}>
           <CloseIcon />
         </button>
         <button type="submit" className="btn btn-primary">

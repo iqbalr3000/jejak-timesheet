@@ -109,7 +109,7 @@ function PeopleList({ ownId, timeZone }: { ownId: string; timeZone: string }) {
   const [deactivating, setDeactivating] = useState<Person | null>(null);
   const [reset, setReset] = useState<{ person: Person; link: InviteLink } | null>(null);
 
-  if (people.isError) {
+  if (people.isError && !people.data) {
     return <AlertBox>{errorMessage(people.error)}</AlertBox>;
   }
 
@@ -306,7 +306,7 @@ function PendingInvites({ timeZone }: { timeZone: string }) {
   const revoke = useRevokeInvite();
   const toast = useToast();
 
-  if (invites.isError) {
+  if (invites.isError && !invites.data) {
     return (
       <div className="mt-10">
         <AlertBox>{errorMessage(invites.error)}</AlertBox>

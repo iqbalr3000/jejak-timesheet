@@ -17,6 +17,8 @@ export const MAX_LABEL_LENGTH = 30;
 export const MAX_NEW_SUBTASKS = 50;
 export const RECENTLY_DONE_DAYS = 14;
 export const HIGHEST_PRIORITY = 4;
+export const MAX_OWN_TASKS = 500;
+export const MAX_LABEL_CHOICES = 200;
 
 const descriptionInput = z
   .string()
@@ -88,19 +90,42 @@ export const createSubtasksSchema = z
 
 export const patchTaskSchema = taskFields
   .partial()
-  .extend({ closeSubtasks: z.boolean().optional() })
+  .extend({
+    closeSubtasks: z.boolean().optional(),
+    expected: taskFields
+      .pick({
+        title: true,
+        description: true,
+        clientTicket: true,
+        assigneeId: true,
+        dueDate: true,
+      })
+      .partial()
+      .strict()
+      .optional(),
+  })
   .strict();
+
+const isEachOnce = (ids: string[]) => new Set(ids).size === ids.length;
 
 const statusChangesInput = z
   .array(statusChangeSchema.refine(({ from, to }) => from !== to, "must change the status"))
   .max(MAX_NEW_SUBTASKS * 10)
-  .refine(
-    (changes) => new Set(changes.map(({ id }) => id)).size === changes.length,
-    "must name each task once",
-  );
+  .refine((changes) => isEachOnce(changes.map(({ id }) => id)), "must name each task once");
 
 export const undoStatusSchema = z
   .object({ changed: statusChangesInput.min(1), resumeEntryId: z.uuid().optional() })
+  .strict();
+
+export const undoCreateSchema = z
+  .object({
+    ids: z
+      .array(z.uuid())
+      .min(1)
+      .max(MAX_NEW_SUBTASKS)
+      .refine(isEachOnce, "must name each task once"),
+    changed: statusChangesInput,
+  })
   .strict();
 
 export const undoStartSchema = z
@@ -128,6 +153,7 @@ export type NewSubtask = z.output<typeof newSubtaskSchema>;
 export type CreateTaskInput = z.output<typeof createTaskSchema>;
 export type PatchTaskInput = z.output<typeof patchTaskSchema>;
 export type UndoStatusInput = z.output<typeof undoStatusSchema>;
+export type UndoCreateInput = z.output<typeof undoCreateSchema>;
 export type UndoStartInput = z.output<typeof undoStartSchema>;
 export type DoneScope = z.output<typeof projectTasksQuerySchema>["done"];
 
@@ -172,6 +198,7 @@ export type ProjectTasks = z.infer<typeof projectTasksSchema>;
 export const patchTaskResponseSchema = z.object({
   task: taskDetailSchema,
   changed: z.array(statusChangeSchema),
+  replaced: taskSchema.pick({ assigneeId: true, dueDate: true }),
   stopped: entrySchema.nullable(),
 });
 export type PatchTaskResponse = z.infer<typeof patchTaskResponseSchema>;

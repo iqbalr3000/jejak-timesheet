@@ -20,7 +20,7 @@ import { z } from "zod";
 import { apiFetch } from "./api";
 import { noContent, TASKS_KEY, useInvalidateTracking } from "./queries";
 import { changeTaskInList } from "./tasks";
-import { keepText, TIMER_NOTE } from "./unsaved-text";
+import { addToDraft } from "./unsaved-text";
 
 const REFRESH_MS = 60_000;
 const PROJECT_TASKS_KEY = [...TASKS_KEY, "project"];
@@ -164,6 +164,12 @@ export function usePatchTask() {
         queryClient.setQueryData(queryKey, data);
       }
     },
+    // The next save cancels this refresh, so the answer itself has to reach the screen.
+    onSuccess: ({ task }) => {
+      queryClient.setQueriesData<TaskDetail>({ queryKey: TASK_DETAIL_KEY }, (current) =>
+        current?.id === task.id ? task : current,
+      );
+    },
     onSettled: (saved) => (saved?.stopped ? refreshTracking() : refresh()),
   });
 }
@@ -192,23 +198,12 @@ export function useDeleteTask() {
   });
 }
 
-export function useUndoSubtasks() {
+export function useUndoCreate() {
   const refresh = useRefreshTasks();
 
   return useMutation({
-    mutationFn: async ({ subtasks, changed }: z.output<typeof createdSubtasksSchema>) => {
-      for (const { id } of subtasks) {
-        await apiFetch(`/tasks/${id}`, { method: "DELETE", schema: noContent });
-      }
-
-      if (changed.length > 0) {
-        await apiFetch("/tasks/undo-status", {
-          method: "POST",
-          body: { changed },
-          schema: noContent,
-        });
-      }
-    },
+    mutationFn: (body: { ids: string[]; changed: StatusChange[] }) =>
+      apiFetch("/tasks/undo-create", { method: "POST", body, schema: noContent }),
     onSettled: refresh,
   });
 }
@@ -225,7 +220,7 @@ export function useUndoStart() {
       }),
     onSuccess: ({ note }) => {
       if (note !== "") {
-        keepText(TIMER_NOTE, note);
+        addToDraft(note);
       }
     },
     onSettled: refreshTracking,

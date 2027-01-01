@@ -3,7 +3,8 @@ import { URL_PATTERN } from "@jejak/shared/links";
 export type NotePart = { text: string; url?: string };
 export type NoteLink = { url: string; label: string };
 
-const TRAILING_MARKS = ".,;:!?'*_";
+const TRAILING_MARKS = ".,;:!?'*_`’”»…";
+const OPENING_OF: Record<string, string> = { ")": "(", "]": "[" };
 const FOLD_LINES = 6;
 const FOLD_CHARACTERS = 480;
 const MAX_LABEL_LENGTH = 44;
@@ -15,22 +16,21 @@ function countOf(text: string, character: string): number {
 }
 
 function withoutTrailingMarks(address: string): string {
-  let end = address.length;
-  let unopened = countOf(address, ")") - countOf(address, "(");
+  let kept = address;
 
-  while (end > 0) {
-    const last = address.charAt(end - 1);
+  while (kept !== "") {
+    const last = kept.charAt(kept.length - 1);
+    const opening = OPENING_OF[last];
+    const isUnopened = opening !== undefined && countOf(kept, last) > countOf(kept, opening);
 
-    if (last === ")" && unopened > 0) {
-      unopened -= 1;
-    } else if (last !== "]" && !TRAILING_MARKS.includes(last)) {
+    if (!isUnopened && !TRAILING_MARKS.includes(last)) {
       break;
     }
 
-    end -= 1;
+    kept = kept.slice(0, -1);
   }
 
-  return address.slice(0, end);
+  return kept;
 }
 
 function gitHubLabel({ hostname, pathname, searchParams }: URL): string | null {

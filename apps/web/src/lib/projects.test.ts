@@ -65,10 +65,12 @@ describe("knownFilter", () => {
     ["a project", { project: "shop" }, { project: "shop" }],
     ["no project", { project: "none" }, { project: "none" }],
     ["a client", { client: "acme" }, { client: "acme" }],
-    ["an unknown project", { project: "gone" }, {}],
-    ["an unknown client", { client: "gone" }, {}],
-    ["nothing", {}, {}],
-  ])("keeps only what exists: %s", (_name, filter, expected) => {
+    ["everything when nothing is asked", {}, {}],
+    ["nothing for a project that is gone", { project: "gone" }, null],
+    ["nothing for a client that is gone", { client: "gone" }, null],
+    ["nothing for a client left empty", { client: "" }, null],
+    ["nothing for a project left empty", { project: "" }, null],
+  ])("covers %s", (_name, filter, expected) => {
     expect(knownFilter(all, filter)).toEqual(expected);
   });
 });
@@ -82,5 +84,11 @@ describe("reportSubject", () => {
     ["everything", {}, []],
   ])("names %s", (_name, filter, expected) => {
     expect(reportSubject(all, filter)).toEqual(expected);
+  });
+
+  it("tells two projects with one name apart", () => {
+    const twins = [project("web", { name: "Website" }), project("site", { name: "Website" })];
+
+    expect(reportSubject(twins, { project: "site" })).toEqual(["Website (SITE)"]);
   });
 });

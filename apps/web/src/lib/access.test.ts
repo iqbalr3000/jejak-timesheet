@@ -3,6 +3,8 @@ import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { checkAccess, leaveApp, safeRedirectPath, switchAccount } from "./access";
+import { acceptSettings } from "./queries";
+import { keepText, keepTextsOnlyFor, TIMER_NOTE, unsavedText } from "./unsaved-text";
 
 const settings: Settings = {
   id: "u1",
@@ -84,6 +86,36 @@ describe("cached data of the previous account", () => {
 
     expect(settingsDuringNavigation).toBeUndefined();
     expect(queryClient.getQueryData(["entries"])).toBeUndefined();
+  });
+});
+
+describe("settings that turn out to be someone else's", () => {
+  const withData = () => {
+    const queryClient = new QueryClient();
+    keepTextsOnlyFor(settings.id);
+    queryClient.setQueryData(["settings"], settings);
+    queryClient.setQueryData(["entries"], ["Ada's hours"]);
+    keepText(TIMER_NOTE, "Ada's private draft");
+
+    return queryClient;
+  };
+
+  it("drop the cached data and the unsaved texts of the person before", () => {
+    const queryClient = withData();
+
+    acceptSettings(queryClient, { ...settings, id: "u2" });
+
+    expect(queryClient.getQueryData(["entries"])).toBeUndefined();
+    expect(unsavedText(TIMER_NOTE)).toBeNull();
+  });
+
+  it("keep everything when it is still the same person", () => {
+    const queryClient = withData();
+
+    acceptSettings(queryClient, { ...settings, name: "Ada L." });
+
+    expect(queryClient.getQueryData(["entries"])).toEqual(["Ada's hours"]);
+    expect(unsavedText(TIMER_NOTE)).toBe("Ada's private draft");
   });
 });
 

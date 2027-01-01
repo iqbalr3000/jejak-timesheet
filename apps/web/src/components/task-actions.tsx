@@ -81,7 +81,7 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
 
     if (parent) {
       toast({
-        message: `All subtasks of ${parent.key} are done`,
+        message: `${message}. All subtasks of ${parent.key} are done.`,
         action: { label: `Close ${parent.key}`, run: () => changeStatus(parent, "done") },
         undo,
       });
@@ -107,24 +107,34 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
       });
   };
 
-  const change = (task: Task, patch: TaskPatch, before: TaskPatch | null, message: string) => {
-    const undo = before
-      ? () => void patchTask.mutateAsync({ task, patch: before }).catch(explain(task))
-      : undefined;
-
-    patchTask
+  const change = (
+    task: Task,
+    patch: Pick<TaskPatch, "assigneeId" | "dueDate">,
+    message: string,
+    undoOf: (replaced: PatchTaskResponse["replaced"]) => TaskPatch | null,
+  ) =>
+    void patchTask
       .mutateAsync({ task, patch })
-      .then(() => toast({ message, undo }))
+      .then(({ replaced }) => {
+        const before = undoOf(replaced);
+        const putBack = () =>
+          patchTask.mutateAsync({ task, patch: { ...before, expected: patch } });
+        toast({
+          message,
+          undo: before ? () => void putBack().catch(explain(task)) : undefined,
+        });
+      })
       .catch(explain(task));
-  };
 
   const assign = (task: Task, assigneeId: string | null) => {
     if (task.assigneeId !== assigneeId) {
       const name = nameOf(assigneeId);
       const message = name ? `${task.key} assigned to ${name}` : `${task.key} is unassigned`;
-      const previous = people.find((person) => person.id === task.assigneeId);
-      const canGoBack = previous?.isActive !== false;
-      change(task, { assigneeId }, canGoBack ? { assigneeId: task.assigneeId } : null, message);
+      change(task, { assigneeId }, message, (replaced) => {
+        const previous = people.find((person) => person.id === replaced.assigneeId);
+        const canGoBack = previous?.isActive !== false && replaced.assigneeId !== assigneeId;
+        return canGoBack ? { assigneeId: replaced.assigneeId } : null;
+      });
     }
   };
 
@@ -133,7 +143,9 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
       const message = dueDate
         ? `${task.key} is due ${dayMonth(dueDate)}`
         : `${task.key} has no due date`;
-      change(task, { dueDate }, { dueDate: task.dueDate }, message);
+      change(task, { dueDate }, message, (replaced) =>
+        replaced.dueDate === dueDate ? null : { dueDate: replaced.dueDate },
+      );
     }
   };
 

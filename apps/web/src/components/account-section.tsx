@@ -4,6 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 import { leaveApp } from "@/lib/access";
 import { useLogout } from "@/lib/account-queries";
 import { errorMessage, hasErrorCode } from "@/lib/api";
+import { forgetUnsavedTexts } from "@/lib/unsaved-text";
 
 import { useToast } from "./toast";
 
@@ -15,8 +16,10 @@ export function AccountSection({ email }: { email: string }) {
 
   const signOut = () =>
     logout.mutate(undefined, {
-      onSuccess: () =>
-        void leaveApp(queryClient, () => router.navigate({ to: "/login", replace: true })),
+      onSuccess: () => {
+        forgetUnsavedTexts();
+        void leaveApp(queryClient, () => router.navigate({ to: "/login", replace: true }));
+      },
       onError: (error) => {
         if (!hasErrorCode(error, "unauthorized")) {
           toast({ message: `You're still signed in. ${errorMessage(error)}` });

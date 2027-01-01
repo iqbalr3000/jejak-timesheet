@@ -1,14 +1,22 @@
 import type { Entry } from "@jejak/shared/entries";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 
+import { errorMessage } from "@/lib/api";
 import { formatElapsed, startedLabel } from "@/lib/format";
 import { rememberProject, useProjectChoice } from "@/lib/project-choice";
 import { type TimerStart, usePatchEntry } from "@/lib/queries";
-import { dropText, keepText, TIMER_NOTE, unsavedText } from "@/lib/unsaved-text";
-import { validateTitleAndTicket } from "@/lib/validation";
+import {
+  entryNoteId,
+  keepText,
+  moveDraftToEntry,
+  TIMER_NOTE,
+  unsavedText,
+} from "@/lib/unsaved-text";
+import { validateNote, validateTitleAndTicket } from "@/lib/validation";
 
 import { RunningUsage } from "./client-usage";
 import { EntryTitle } from "./entry-title";
+import { FieldError } from "./field-error";
 import { PlayIcon, StopIcon } from "./icons";
 import { NOTE_PLACEHOLDER, NoteField } from "./note-field";
 import { ProjectLabel } from "./project-label";
@@ -49,16 +57,31 @@ function StartTimerForm() {
   const { projectId, pickProject } = useProjectChoice();
   const { startTimer, isStarting } = useTimerActions();
   const toast = useToast();
+  const startedEntryId = useRef<string>(undefined);
 
+  // The form stays on screen for a moment after the timer started; what is typed then is its note.
   const typeNote = (text: string) => {
     setNote(text);
-    keepText(TIMER_NOTE, text);
+    keepText(startedEntryId.current ? entryNoteId(startedEntryId.current) : TIMER_NOTE, text);
   };
 
-  const start = (input: TimerStart) =>
-    void startTimer(input)
-      .then(() => dropText(TIMER_NOTE))
-      .catch((error: Error) => toast({ message: error.message }));
+  const start = (input: TimerStart) => {
+    const noteProblem = validateNote(note);
+
+    if (noteProblem) {
+      setErrors({ note: noteProblem });
+      return;
+    }
+
+    const onStarted = ({ id }: Entry) => {
+      startedEntryId.current = id;
+      moveDraftToEntry(id, note);
+    };
+
+    void startTimer(input, { onStarted }).catch((error: unknown) =>
+      toast({ message: errorMessage(error) }),
+    );
+  };
 
   const startTyped = () => {
     const found = validateTitleAndTicket(title, ticket);
@@ -105,7 +128,10 @@ function StartTimerForm() {
           placeholder={NOTE_PLACEHOLDER}
           value={note}
           onChange={(event) => typeNote(event.target.value)}
+          aria-invalid={Boolean(errors.note)}
+          aria-describedby={errors.note ? "timer-note-error" : undefined}
         />
+        <FieldError id="timer-note-error" message={errors.note} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className="btn btn-primary" disabled={isStarting}>
@@ -136,7 +162,7 @@ function RunningProject({ running }: { running: Entry }) {
         id="running-project"
         projectId={picked === undefined ? running.projectId : picked}
         onPick={pick}
-        error={patch.error ? `The project wasn't changed: ${patch.error.message}` : undefined}
+        error={patch.error ? `The project wasn't changed: ${errorMessage(patch.error)}` : undefined}
       />
     </div>
   );
@@ -151,7 +177,7 @@ function RunningTimer({ running, now, timeZone, onSwitch }: Required<Props> & { 
     entry
       .saveNote()
       .then(onSwitch)
-      .catch((error: Error) => toast({ message: `The note wasn't saved: ${error.message}` }));
+      .catch((error: unknown) => toast({ message: errorMessage(error) }));
 
   return (
     <section
@@ -161,7 +187,11 @@ function RunningTimer({ running, now, timeZone, onSwitch }: Required<Props> & { 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            {running.ticket && <span className="chip">{running.ticket}</span>}
+            {running.ticket && (
+              <span className="chip max-w-full truncate" title={running.ticket}>
+                {running.ticket}
+              </span>
+            )}
             <h3 className="text-lg wrap-anywhere">
               <EntryTitle entry={running} />
             </h3>
@@ -195,7 +225,7 @@ function RunningTimer({ running, now, timeZone, onSwitch }: Required<Props> & { 
           type="button"
           className="btn btn-primary"
           onClick={entry.stop}
-          disabled={entry.isBusy}
+          disabled={entry.isStopping}
         >
           <StopIcon />
           {entry.isStopping ? "Stopping…" : "Stop"}

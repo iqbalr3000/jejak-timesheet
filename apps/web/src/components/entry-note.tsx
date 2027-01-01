@@ -2,14 +2,20 @@ import { useState } from "react";
 
 import { isLongNote, noteLinks, noteParts, textWithoutLinkLines } from "@/lib/note-links";
 
-export function NoteLink({ url, label }: { url: string; label: string }) {
+type LinkProps = { url: string; label: string; isListed?: boolean };
+
+export function NoteLink({ url, label, isListed = false }: LinkProps) {
+  const touchSize = isListed
+    ? "pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center"
+    : "";
+
   return (
     <a
       href={url}
       target="_blank"
       rel="noopener noreferrer"
       title={url}
-      className="font-medium text-accent hover:underline"
+      className={`font-medium text-accent hover:underline ${touchSize}`}
     >
       {label}
     </a>
@@ -22,7 +28,7 @@ export function NoteLinks({ note }: { note: string }) {
   return links.length === 0 ? null : (
     <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
       {links.map((link) => (
-        <NoteLink key={link.url} url={link.url} label={link.label} />
+        <NoteLink key={link.url} url={link.url} label={link.label} isListed />
       ))}
     </div>
   );

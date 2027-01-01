@@ -1,4 +1,4 @@
-import type { Project } from "@jejak/shared/projects";
+import { type Project, projectName } from "@jejak/shared/projects";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -47,7 +47,7 @@ type ListProps = { isOwner: boolean; onEdit: (project: Project) => void };
 function ProjectLists({ isOwner, onEdit }: ListProps) {
   const projects = useProjects();
 
-  if (projects.isError) {
+  if (projects.isError && !projects.data) {
     return <AlertBox>{errorMessage(projects.error)}</AlertBox>;
   }
 
@@ -107,20 +107,21 @@ function ProjectRow({
 }: ListProps & { project: Project; projects: Project[] }) {
   const patch = usePatchProject();
   const toast = useToast();
+  const name = projectName(project, projects);
 
-  const setArchived = (archived: boolean) =>
-    patch.mutate(
-      { id: project.id, patch: { archived } },
-      {
-        onSuccess: () =>
-          toast({
-            message: archived ? `Archived ${project.name}` : `Restored ${project.name}`,
-            undo: archived ? () => setArchived(false) : undefined,
-          }),
-        onError: (error) =>
-          toast({ message: `${project.name} wasn't changed. ${errorMessage(error)}` }),
-      },
-    );
+  // The row moves to the other list before this is done, which would drop callbacks given to mutate.
+  const setArchived = (archived: boolean): void =>
+    void patch
+      .mutateAsync({ id: project.id, patch: { archived } })
+      .then(() =>
+        toast({
+          message: archived ? `Archived ${name}` : `Restored ${name}`,
+          undo: archived ? () => setArchived(false) : undefined,
+        }),
+      )
+      .catch((error: unknown) =>
+        toast({ message: `${name} wasn't changed. ${errorMessage(error)}` }),
+      );
 
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line py-3">
@@ -130,7 +131,7 @@ function ProjectRow({
           <Link
             to="/projects/$key"
             params={{ key: project.key }}
-            className="wrap-anywhere hover:underline"
+            className="wrap-anywhere hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center"
           >
             {project.name}
           </Link>
@@ -143,7 +144,7 @@ function ProjectRow({
           <button
             type="button"
             className="btn btn-ghost"
-            aria-label={`Edit ${project.name}`}
+            aria-label={`Edit ${name}`}
             onClick={() => onEdit(project)}
           >
             Edit
@@ -151,7 +152,7 @@ function ProjectRow({
           <button
             type="button"
             className="btn btn-ghost"
-            aria-label={`${project.archivedAt ? "Restore" : "Archive"} ${project.name}`}
+            aria-label={`${project.archivedAt ? "Restore" : "Archive"} ${name}`}
             onClick={() => setArchived(!project.archivedAt)}
             disabled={patch.isPending}
           >

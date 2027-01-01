@@ -8,12 +8,12 @@ import {
   titleSuggestionSchema,
 } from "@jejak/shared/entries";
 import { type Settings, type SettingsPatch, settingsSchema } from "@jejak/shared/settings";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { apiFetch } from "./api";
 import type { DateRange } from "./dates";
-import { rememberProject } from "./project-choice";
+import { keepTextsOnlyFor } from "./unsaved-text";
 
 export const noContent = z.undefined();
 export const SETTINGS_KEY = ["settings"];
@@ -33,8 +33,26 @@ export function fetchSettings(): Promise<Settings> {
   return apiFetch("/me", { schema: settingsSchema });
 }
 
+// Another tab can sign in as someone else, and the browser then sends that session from here too.
+export function acceptSettings(queryClient: QueryClient, settings: Settings): Settings {
+  const previous = queryClient.getQueryData<Settings>(SETTINGS_KEY);
+
+  if (previous && previous.id !== settings.id) {
+    queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== SETTINGS_KEY[0] });
+  }
+
+  keepTextsOnlyFor(settings.id);
+
+  return settings;
+}
+
 export function useSettings() {
-  return useQuery({ queryKey: SETTINGS_KEY, queryFn: fetchSettings });
+  const queryClient = useQueryClient();
+
+  return useQuery({
+    queryKey: SETTINGS_KEY,
+    queryFn: async () => acceptSettings(queryClient, await fetchSettings()),
+  });
 }
 
 export function useUpdateSettings() {
@@ -44,7 +62,7 @@ export function useUpdateSettings() {
     mutationFn: (patch: SettingsPatch) =>
       apiFetch("/me", { method: "PATCH", body: patch, schema: settingsSchema }),
     onSuccess: (settings) => {
-      queryClient.setQueryData(SETTINGS_KEY, settings);
+      queryClient.setQueryData(SETTINGS_KEY, acceptSettings(queryClient, settings));
       void queryClient.invalidateQueries({ queryKey: ["entries"] });
       void queryClient.invalidateQueries({ queryKey: ["days"] });
     },
@@ -55,12 +73,18 @@ export function entriesSearch(range: DateRange, filter: EntryFilter = {}, person
   return new URLSearchParams({ ...range, ...filter, ...(person && { person }) }).toString();
 }
 
-export function useEntries(range: DateRange, filter: EntryFilter = {}, person?: string) {
+export function useEntries(
+  range: DateRange,
+  filter: EntryFilter = {},
+  person?: string,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   const search = entriesSearch(range, filter, person);
 
   return useQuery({
     queryKey: ["entries", search],
     queryFn: () => apiFetch(`/entries?${search}`, { schema: z.array(entrySchema) }),
+    enabled,
   });
 }
 
@@ -133,16 +157,23 @@ export function useInvalidateTracking() {
 export type TimerStart =
   Pick<EntryDraft, "title" | "ticket" | "note" | "projectId"> | { taskId: string; note: string };
 
+type StartRequest = { input: TimerStart; onStarted?: (started: Entry) => void };
+
 export function useStartTimer() {
   const invalidate = useInvalidateTracking();
 
   return useMutation({
-    mutationFn: (input: TimerStart) =>
-      apiFetch("/timer/start", { method: "POST", body: input, schema: timerStartResponseSchema }),
-    onSuccess: ({ started }) => {
-      rememberProject(started.projectId);
-      return invalidate();
+    mutationFn: async ({ input, onStarted }: StartRequest) => {
+      const result = await apiFetch("/timer/start", {
+        method: "POST",
+        body: input,
+        schema: timerStartResponseSchema,
+      });
+      onStarted?.(result.started);
+
+      return result;
     },
+    onSuccess: invalidate,
   });
 }
 

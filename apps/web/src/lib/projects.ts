@@ -1,14 +1,14 @@
 import { type EntryFilter, NO_PROJECT } from "@jejak/shared/entries";
-import type { Client, Project } from "@jejak/shared/projects";
+import { type Client, type Project, projectName } from "@jejak/shared/projects";
 
 const DOT_COLORS = [
-  "bg-blue-600",
-  "bg-orange-700",
-  "bg-purple-700",
-  "bg-teal-700",
-  "bg-pink-700",
+  "bg-blue-500",
+  "bg-orange-600",
+  "bg-purple-500",
+  "bg-teal-600",
+  "bg-pink-500",
   "bg-yellow-700",
-  "bg-indigo-700",
+  "bg-indigo-500",
   "bg-lime-700",
 ];
 
@@ -52,13 +52,17 @@ export function groupByClient(projects: Project[]): ProjectGroup[] {
   return withoutClient.length > 0 ? [...groups, { client: null, projects: withoutClient }] : groups;
 }
 
-export function knownFilter(projects: Project[], { project, client }: EntryFilter): EntryFilter {
-  if (project && (project === NO_PROJECT || projects.some((item) => item.id === project))) {
-    return { project };
+export function knownFilter(
+  projects: Project[],
+  { project, client }: EntryFilter,
+): EntryFilter | null {
+  if (project !== undefined) {
+    const isKnown = project === NO_PROJECT || projects.some((item) => item.id === project);
+    return isKnown ? { project } : null;
   }
 
-  if (client && projects.some((item) => item.client?.id === client)) {
-    return { client };
+  if (client !== undefined) {
+    return projects.some((item) => item.client?.id === client) ? { client } : null;
   }
 
   return {};
@@ -70,7 +74,7 @@ export function reportSubject(projects: Project[], filter: EntryFilter): string[
     ? clientsOf(projects).find((item) => item.id === filter.client)
     : project?.client;
 
-  return [project?.name, client && `for ${client.name}`].filter(
+  return [project && projectName(project, projects), client && `for ${client.name}`].filter(
     (part) => part !== undefined && part !== null,
   );
 }

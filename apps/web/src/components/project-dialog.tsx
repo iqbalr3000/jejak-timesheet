@@ -9,9 +9,10 @@ import {
   suggestProjectKey,
 } from "@jejak/shared/projects";
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
 import { errorMessage, hasErrorCode } from "@/lib/api";
+import { useFocusOnFirstError } from "@/lib/focus";
 import {
   useCreateProject,
   usePatchProject,
@@ -57,8 +58,9 @@ function CreateProject({ onDone }: { onDone: () => void }) {
   const isFirst = projects.data?.length === 0;
   const unassigned = useUnassignedEntries({ enabled: isFirst });
   const loadError = projects.error ?? unassigned.error;
+  const isLoaded = settings && projects.data && (!isFirst || unassigned.data);
 
-  if (loadError) {
+  if (loadError && !isLoaded) {
     return (
       <div className="p-6">
         <h2 id={TITLE_ID} className="mb-4 text-xl">
@@ -69,7 +71,7 @@ function CreateProject({ onDone }: { onDone: () => void }) {
     );
   }
 
-  if (!settings || !projects.data || (isFirst && !unassigned.data)) {
+  if (!isLoaded) {
     return (
       <p id={TITLE_ID} className="p-6 text-muted">
         Loading…
@@ -100,6 +102,7 @@ function CreateProjectForm({
   const [isKeyTyped, setIsKeyTyped] = useState(false);
   const [includeExisting, setIncludeExisting] = useState<boolean>();
   const [errors, setErrors] = useState<FormErrors>({});
+  const form = useFocusOnFirstError(errors);
   const projects = useProjects().data ?? [];
   const create = useCreateProject();
   const navigate = useNavigate();
@@ -158,7 +161,7 @@ function CreateProjectForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-4 p-6">
+    <form ref={form} onSubmit={submit} noValidate className="grid gap-4 p-6">
       <h2 id={TITLE_ID} className="text-xl">
         New project
       </h2>
@@ -183,13 +186,13 @@ function CreateProjectForm({
 }
 
 function EditProject({ project, onDone }: { project: Project; onDone: () => void }) {
-  const [isRenamingClient, setIsRenamingClient] = useState(false);
+  const [step, setStep] = useState<"edit" | "renameClient" | "backToEdit">("edit");
 
-  if (isRenamingClient && project.client) {
+  if (step === "renameClient" && project.client) {
     return (
       <RenameClientForm
         client={project.client}
-        onCancel={() => setIsRenamingClient(false)}
+        onCancel={() => setStep("backToEdit")}
         onDone={onDone}
       />
     );
@@ -198,7 +201,8 @@ function EditProject({ project, onDone }: { project: Project; onDone: () => void
   return (
     <EditProjectForm
       project={project}
-      onRenameClient={() => setIsRenamingClient(true)}
+      focusesRename={step === "backToEdit"}
+      onRenameClient={() => setStep("renameClient")}
       onDone={onDone}
     />
   );
@@ -206,20 +210,34 @@ function EditProject({ project, onDone }: { project: Project; onDone: () => void
 
 function EditProjectForm({
   project,
+  focusesRename,
   onRenameClient,
   onDone,
 }: {
   project: Project;
+  focusesRename: boolean;
   onRenameClient: () => void;
   onDone: () => void;
 }) {
   const saved = { name: project.name, client: project.client?.name ?? "", key: project.key };
   const [values, setValues] = useState<FormValues>(saved);
   const [errors, setErrors] = useState<FormErrors>({});
+  const form = useFocusOnFirstError(errors);
+  const renameButton = useRef<HTMLButtonElement>(null);
   const patch = usePatchProject();
   const toast = useToast();
-  const isUnchanged =
-    values.name === saved.name && values.client === saved.client && values.key === saved.key;
+  const changes: Partial<FormValues> = {
+    ...(values.name !== saved.name && { name: values.name }),
+    ...(values.client !== saved.client && { client: values.client }),
+    ...(values.key !== saved.key && { key: values.key }),
+  };
+  const isUnchanged = Object.keys(changes).length === 0;
+
+  useEffect(() => {
+    if (focusesRename) {
+      renameButton.current?.focus();
+    }
+  }, [focusesRename]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -230,8 +248,13 @@ function EditProjectForm({
       return;
     }
 
+    if (isUnchanged) {
+      onDone();
+      return;
+    }
+
     patch.mutate(
-      { id: project.id, patch: values },
+      { id: project.id, patch: changes },
       {
         onSuccess: ({ name }) => {
           toast({ message: `Saved ${name}` });
@@ -243,7 +266,7 @@ function EditProjectForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-4 p-6">
+    <form ref={form} onSubmit={submit} noValidate className="grid gap-4 p-6">
       <h2 id={TITLE_ID} className="text-xl">
         Edit project
       </h2>
@@ -255,6 +278,7 @@ function EditProjectForm({
       />
       {project.client && isUnchanged && (
         <button
+          ref={renameButton}
           type="button"
           className="btn justify-self-start whitespace-normal"
           onClick={onRenameClient}
@@ -282,16 +306,21 @@ function RenameClientForm({
   onDone: () => void;
 }) {
   const [name, setName] = useState(client.name);
-  const [error, setError] = useState<string>();
+  const [errors, setErrors] = useState<FormErrors>({});
+  const form = useFocusOnFirstError(errors);
   const rename = useRenameClient();
   const toast = useToast();
 
+  useEffect(() => {
+    form.current?.querySelector("input")?.focus();
+  }, [form]);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const found = schemaErrors(patchClientSchema, { name }).name;
-    setError(found);
+    const found = schemaErrors(patchClientSchema, { name });
+    setErrors(found);
 
-    if (found) {
+    if (Object.keys(found).length > 0) {
       return;
     }
 
@@ -302,13 +331,13 @@ function RenameClientForm({
           toast({ message: `Renamed ${client.name} to ${renamed.name}` });
           onDone();
         },
-        onError: (failure) => setError(errorMessage(failure)),
+        onError: (error) => setErrors({ name: errorMessage(error) }),
       },
     );
   };
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-4 p-6">
+    <form ref={form} onSubmit={submit} noValidate className="grid gap-4 p-6">
       <h2 id={TITLE_ID} className="text-xl">
         Rename client
       </h2>
@@ -320,7 +349,7 @@ function RenameClientForm({
         maxLength={MAX_CLIENT_NAME_LENGTH}
         value={name}
         onValue={setName}
-        error={error}
+        error={errors.name}
       />
       <FormButtons
         label="Rename"
@@ -419,7 +448,10 @@ function ExistingEntriesQuestion({
   ];
 
   return (
-    <fieldset aria-describedby={error ? "project-existing-error" : undefined}>
+    <fieldset
+      data-invalid={error ? true : undefined}
+      aria-describedby={error ? "project-existing-error" : undefined}
+    >
       <legend className="label">
         You have {count} {count === 1 ? "entry" : "entries"} without a project. Put{" "}
         {count === 1 ? "it" : "them"} in this one?

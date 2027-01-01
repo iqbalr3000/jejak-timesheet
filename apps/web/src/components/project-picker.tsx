@@ -1,3 +1,4 @@
+import { projectName } from "@jejak/shared/projects";
 import { useState } from "react";
 
 import { useProjects } from "@/lib/project-queries";
@@ -34,7 +35,8 @@ export function ProjectPicker({ id, projectId, onPick, error, isCompact = false 
       <option value="">No project</option>
       {choices.map((project) => (
         <option key={project.id} value={project.id}>
-          {project.archivedAt ? `${project.name} (archived)` : project.name}
+          {projectName(project, projects)}
+          {project.archivedAt ? " (archived)" : ""}
         </option>
       ))}
     </select>

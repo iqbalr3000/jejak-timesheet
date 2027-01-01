@@ -7,7 +7,8 @@ export function receiveServerNote<State extends NoteState>(
 ): State {
   const hasUnsavedEdits = state.local !== state.synced;
 
-  if (serverNote === state.synced || hasUnsavedEdits) {
+  // The server trims notes. Taking its copy would delete the space typed before the next word.
+  if (serverNote.trim() === state.synced.trim() || hasUnsavedEdits) {
     return state;
   }
 
@@ -21,6 +22,7 @@ export function noteToSave(state: NoteState, debouncedLocal: string): string | n
 export function followRunningEntry(
   current: RunningNote | null,
   running: { id: string; note: string } | null,
+  unsavedNote: string | null,
 ): RunningNote | null {
   if (!running) {
     return null;
@@ -28,7 +30,7 @@ export function followRunningEntry(
 
   return current?.entryId === running.id
     ? receiveServerNote(current, running.note)
-    : { entryId: running.id, local: running.note, synced: running.note };
+    : { entryId: running.id, local: unsavedNote ?? running.note, synced: running.note };
 }
 
 export function noteLeftBehind(

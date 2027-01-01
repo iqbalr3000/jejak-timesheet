@@ -2,7 +2,7 @@ import { type Entry, overlapDetailsSchema } from "@jejak/shared/entries";
 import { formatDuration, localDate, localTime, minutesBetween } from "@jejak/shared/time";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-import { ApiError, fieldErrors } from "@/lib/api";
+import { ApiError, errorMessage, fieldErrors } from "@/lib/api";
 import { longDate } from "@/lib/dates";
 import {
   type EntryFormState,
@@ -16,8 +16,8 @@ import { focusWhenDialogOpens } from "@/lib/focus";
 import { timeRange } from "@/lib/format";
 import { rememberProject, useProjectChoice } from "@/lib/project-choice";
 import { type TimerStart, useCreateEntry, useDeleteEntry, usePatchEntry } from "@/lib/queries";
-import { dropText, TIMER_NOTE, unsavedText } from "@/lib/unsaved-text";
-import { validateTitleAndTicket } from "@/lib/validation";
+import { dropText, entryNoteId, TIMER_NOTE, unsavedText } from "@/lib/unsaved-text";
+import { validateNote, validateTitleAndTicket } from "@/lib/validation";
 
 import { FieldError } from "./field-error";
 import { LinkedTaskField, PickedTask } from "./linked-task-field";
@@ -74,7 +74,7 @@ function initialState(mode: DialogMode, timeZone: string): FormState {
   return {
     title: entry.title,
     ticket: entry.ticket ?? "",
-    note: entry.note,
+    note: unsavedText(entryNoteId(entry.id)) ?? entry.note,
     projectId: entry.projectId,
     task: linkedTaskOf(entry),
     date: localDate(startedAt, timeZone),
@@ -178,7 +178,7 @@ function EntryForm({
 
   const showServerError = (error: unknown) => {
     setErrors(fieldErrors(error));
-    setFormError(overlapMessage(error, timeZone) ?? (error instanceof Error ? error.message : ""));
+    setFormError(overlapMessage(error, timeZone) ?? errorMessage(error));
   };
 
   const start = (input: TimerStart) =>
@@ -229,6 +229,7 @@ function EntryForm({
         { id: entry.id, patch: changes },
         {
           onSuccess: (saved) => {
+            dropText(entryNoteId(entry.id));
             toast({
               message: `Saved ${minutes} on “${saved.title}”`,
               undo: undoable(() => patch.mutateAsync({ id: entry.id, patch: before })),
@@ -267,6 +268,12 @@ function EntryForm({
     event.preventDefault();
     setFormError("");
     const found = newEntryTask ? {} : validateTitleAndTicket(form.title, form.ticket);
+    const noteProblem = validateNote(form.note);
+
+    if (noteProblem) {
+      found.note = noteProblem;
+    }
+
     setErrors(found);
 
     if (Object.keys(found).length > 0) {
@@ -372,8 +379,12 @@ function EntryForm({
           className="field field-note min-h-56!"
           placeholder={NOTE_PLACEHOLDER}
           value={form.note}
+          readOnly={isPending}
           onChange={(event) => set("note")(event.target.value)}
+          aria-invalid={Boolean(errors.note)}
+          aria-describedby={errors.note ? "entry-note-error" : undefined}
         />
+        <FieldError id="entry-note-error" message={errors.note} />
       </div>
       <div className="flex flex-wrap justify-end gap-3">
         {mode.kind === "edit" && (

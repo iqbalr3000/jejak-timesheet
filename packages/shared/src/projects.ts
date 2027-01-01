@@ -65,11 +65,16 @@ export type Project = z.infer<typeof projectSchema>;
 
 export const unassignedEntriesSchema = z.object({ count: z.number() });
 
+export function projectName({ id, key, name }: Project, projects: Project[]): string {
+  const isShared = projects.some((other) => other.id !== id && other.name === name);
+  return isShared ? `${name} (${key})` : name;
+}
+
 export function withProjectNames<Entry extends { projectId: string | null }>(
   entries: Entry[],
   projects: Project[],
 ): (Entry & { project: string | null })[] {
-  const names = new Map(projects.map((project) => [project.id, project.name]));
+  const names = new Map(projects.map((project) => [project.id, projectName(project, projects)]));
 
   return entries.map((entry) => ({
     ...entry,

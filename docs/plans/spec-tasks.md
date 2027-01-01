@@ -1,6 +1,6 @@
 ---
-status: building
-updated: 2026-12-31
+status: built
+updated: 2027-01-01
 related: [overview.md, roadmap.md, spec-auth.md, spec-look.md, spec-projects.md, spec-tracking.md, spec-task-manager.md]
 ---
 
@@ -142,14 +142,23 @@ Any signed-in user, unless marked otherwise. A task is addressed by its id or it
 - `POST /api/tasks/:id/subtasks { subtasks }` → `201`, all or none. On a subtask → `400`.
 - `GET /api/tasks/:id` → the task, its subtasks, the total, and minutes per person: everyone for
   the owner, only their own for a member.
-- `PATCH /api/tasks/:id`, any of the fields except `subtasks` → `{ task, changed, stopped }`.
-  `changed` lists every task whose status changed, with its earlier status. `stopped` is the timer
-  it stopped.
+- `PATCH /api/tasks/:id`, any of the fields except `subtasks` →
+  `{ task, changed, replaced, stopped }`. `changed` lists every task whose status changed, with its
+  earlier status. `replaced` holds the assignee and due date from just before. `stopped` is the
+  timer it stopped.
   - Done with open subtasks → `409 conflict` listing them, unless `closeSubtasks: true`.
   - A new assignment to an inactive person → `400`. `projectId` isn't accepted.
+  - `expected { title?, description?, clientTicket?, assigneeId?, dueDate? }`: the values the task
+    must still have, or `409` and nothing changes. A value that is already the new one is fine.
+    Saving a text and undoing an assignee or date send it, so neither overwrites someone's newer
+    change. Undo puts back what `replaced` says, not what the screen showed.
 - `POST /api/tasks/undo-status { changed, resumeEntryId? }` → puts the listed statuses back in one
   transaction, without the rules above, and lets the stopped timer run on. A task that was Done gets
-  its earlier finish time back. A task that has changed since → `409`, nothing is put back.
+  its earlier finish time back. A task that has changed since, or a result with an open subtask under
+  a Done parent → `409`, nothing is put back. That also holds for two undos at the same moment.
+- `POST /api/tasks/undo-create { ids, changed }` → removes tasks the caller just created and puts the
+  statuses back, all or nothing. One that was changed, deleted, commented on, or has time or
+  subtasks → `409`. The same id twice → `400`. Undo of a quick add or a pasted list uses it.
 - `DELETE /api/tasks/:id` → `204`, for its creator or the owner. Others → `403`.
 - `POST /api/timer/start` accepts either `title` as today or `{ taskId, note? }`. With `taskId`,
   title, ticket and project come from the task; sending them as well → `400`. The answer also lists
@@ -186,8 +195,11 @@ As in the chosen prototype.
   On narrower windows, and from another task's page, it opens as its own page (`/tasks/SHOP-12`).
   Escape closes the panel. It holds all fields, subtasks, "Time spent, with subtasks", the split
   per person for the owner, Copy link and Delete. Title, description and client ticket are edited
-  in place and saved on leaving the field; text that couldn't be saved stays in the field. "Saved"
-  shows briefly beside the number. Links in the description are listed under it.
+  in place and saved on leaving the field; text that couldn't be saved stays in the field, also after
+  a reload or signing in again as the same person, and is sent when the field is shown again. When the
+  field was changed elsewhere since the typing started, nothing is overwritten: the field keeps the
+  typed text, shows what is saved now, and offers "Save mine instead" and "Drop mine". "Saved" shows
+  briefly beside the number. Links in the description are listed under it.
 - **Search:** shows projects and tasks before anything is typed, open tasks first.
 - **New task** (dialog): project, title, description, then buttons for status, assignee, due date,
   priority and labels. Subtasks are rows with their own assignee and date; Enter adds the next, and
@@ -201,7 +213,9 @@ As in the chosen prototype.
   adding, editing or deleting an entry, and after a quick add or a pasted list of subtasks. Not
   after taking a task from an inactive person, who can't get it back. Stopping the timer also
   offers "Edit time", and that dialog has Delete. Deleting a task can't be undone. A note typed on
-  a timer whose start is undone waits in the form for the next timer.
+  a timer whose start is undone waits in the form for the next timer, below a draft that was already
+  there. The message with Undo stays while the pointer or the focus is on it. F6 moves the focus to
+  its buttons and Escape moves it back, unless a dialog is open.
 - **Dialogs:** a click outside closes search, notes, confirmations and New task, which keeps its
   draft. Forms that would lose what was typed, and dialogs that show a link or token once, stay.
 - **Delete dialog:** "The 3h 20m tracked on it stays in the timesheet and in reports."
